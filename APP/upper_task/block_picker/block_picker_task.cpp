@@ -16,7 +16,7 @@
 #include "BlockPicker_solution.hpp"
 
 osThreadId_t BlockPickerTaskHandle;
-static BlockPicker picker(blockpicker_axis); 
+static BlockPicker picker(blockpicker_meter_axis, blockpicker_rad_axis);
 
 volatile float  g_blockpicker_ref[5] = {0,0,0,0,0};//[0] lift[1] extend1 [2] extend2 [3] align1 [4] align2
                                                    //[0][1][2]  m/s，[3][4] rad/s

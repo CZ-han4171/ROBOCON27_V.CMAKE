@@ -29,4 +29,5 @@ extern DJIMotorController blockpicker_extend_controller1;
 extern DJIMotorController blockpicker_extend_controller2;
 extern DJIMotorController blockpicker_align_controller1;
 extern DJIMotorController blockpicker_align_controller2;
-extern GeneralAxis<5,5> blockpicker_axis;
+extern GeneralAxis<3, 3> blockpicker_meter_axis;
+extern GeneralAxis<2, 2> blockpicker_rad_axis;
