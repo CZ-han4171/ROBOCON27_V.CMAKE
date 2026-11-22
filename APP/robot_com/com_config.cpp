@@ -212,6 +212,24 @@ uint8_t comServiceInit() {
   canFilterInit(&hfdcan3, FDCAN_EXTENDED_ID, FDCAN_FILTER_TO_RXFIFO1, 0, 0);
   bspCanInit(&hfdcan3);
 
+  // 样例机构 1：全向底盘（fdcan3 0x201~0x204 / 帧 0x200）
+//   fdcan3_bus.registerDevice(&chassis_motor1);
+//   fdcan3_bus.registerDevice(&chassis_motor2);
+//   fdcan3_bus.registerDevice(&chassis_motor3);
+//   fdcan3_bus.registerDevice(&chassis_motor4);
+  // 样例机构 2：底盘抬升（fdcan3 0x205~0x208 / 帧 0x1FF）
+//   fdcan3_bus.registerDevice(&chassis_lift_motor1);
+//   fdcan3_bus.registerDevice(&chassis_lift_motor2);
+//   fdcan3_bus.registerDevice(&chassis_lift_motor3);
+//   fdcan3_bus.registerDevice(&chassis_lift_motor4);
+
+  // 吸取机构（fdcan2 0x202,0x205~0x208 / 帧 0x200,0x1FF）
+  fdcan2_bus.registerDevice(&blockpicker_lift_motor);
+  fdcan2_bus.registerDevice(&blockpicker_extend_motor1);
+  fdcan2_bus.registerDevice(&blockpicker_extend_motor2);
+  fdcan2_bus.registerDevice(&blockpicker_align_motor1);
+  fdcan2_bus.registerDevice(&blockpicker_align_motor2);
+
   // 串口外设
   uart2_rx_semphore = osSemaphoreNew(1, 0, NULL);
   if (uart2_rx_semphore == NULL || uart2_port.startRx() != HAL_OK) {
@@ -334,7 +352,7 @@ void can2SendTask(void *argument) {
     pack_group1.id = 0x200; // DJI Group 1
     int16_t commands_group1[4] = {0};
     commands_group1[0] = static_cast<int16_t>(0); // 0x201
-    commands_group1[1] = static_cast<int16_t>(0); // 0x202
+    commands_group1[1] = static_cast<int16_t>(blockpicker_lift_motor.cmdTrans()); // 0x202
     commands_group1[2] = static_cast<int16_t>(0); // 0x203   
     commands_group1[3] = static_cast<int16_t>(0); // 0x204
     packDJIMotorCanMsg(pack_group1.id, motor_group1_ids, commands_group1, 4, pack_group1.data, len);
@@ -343,10 +361,10 @@ void can2SendTask(void *argument) {
     // 一帧固定打包 2 个槽位：0x205~0x206
     pack_group2.id = 0x1FF; // DJI Group 2
     int16_t commands_group2[4] = {0};
-    commands_group2[0] = static_cast<int16_t>(0); // 0x205
-    commands_group2[1] = static_cast<int16_t>(0); // 0x206
-    commands_group2[2] = static_cast<int16_t>(0); // 0x207
-    commands_group2[3] = static_cast<int16_t>(0); // 0x208
+    commands_group2[0] = static_cast<int16_t>(blockpicker_extend_motor1.cmdTrans()); // 0x205
+    commands_group2[1] = static_cast<int16_t>(blockpicker_extend_motor2.cmdTrans()); // 0x206
+    commands_group2[2] = static_cast<int16_t>(blockpicker_align_motor1.cmdTrans()); // 0x207
+    commands_group2[3] = static_cast<int16_t>(blockpicker_align_motor2.cmdTrans()); // 0x208
     packDJIMotorCanMsg(pack_group2.id, motor_group2_ids, commands_group2, 4, pack_group2.data, len);
     fdcan2_bus.addCanMsg(pack_group2);
 
@@ -372,7 +390,7 @@ void can3SendTask(void *argument) {
     int16_t commands_group1[4] = {0};
     commands_group1[0] = static_cast<int16_t>(0); // 0x201
     commands_group1[1] = static_cast<int16_t>(0); // 0x202
-    commands_group1[2] = static_cast<int16_t>(0); // 0x203   
+    commands_group1[2] = static_cast<int16_t>(0); // 0x203
     commands_group1[3] = static_cast<int16_t>(0); // 0x204
     packDJIMotorCanMsg(pack_group1.id, motor_group1_ids, commands_group1, 4, pack_group1.data, len);
     fdcan3_bus.addCanMsg(pack_group1);

@@ -17,3 +17,16 @@
 #include "Axis.hpp"
 #include "Encoder.hpp"
 
+// Reference samples (disabled on this board); see robot_devices.cpp note.
+
+extern C620Motor blockpicker_lift_motor;
+extern C610Motor blockpicker_extend_motor1;
+extern C610Motor blockpicker_extend_motor2;
+extern C610Motor blockpicker_align_motor1;
+extern C610Motor blockpicker_align_motor2;
+extern DJIMotorController blockpicker_lift_controller;
+extern DJIMotorController blockpicker_extend_controller1;
+extern DJIMotorController blockpicker_extend_controller2;
+extern DJIMotorController blockpicker_align_controller1;
+extern DJIMotorController blockpicker_align_controller2;
+extern GeneralAxis<5,5> blockpicker_axis;

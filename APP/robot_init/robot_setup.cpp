@@ -52,4 +52,17 @@ void RobotDevices_Init() {
     fdcan2_bus.init();
     fdcan3_bus.init();
 
+    // Reference sample mechanism init (disabled on this board).
+
+    blockpicker_lift_motor.init();
+    blockpicker_extend_motor1.init();
+    blockpicker_extend_motor2.init();
+    blockpicker_align_motor1.init();
+    blockpicker_align_motor2.init();
+    blockpicker_lift_controller.init(M3508_P19_SpeedPid, M3508_P19_PosPid);
+    blockpicker_extend_controller1.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
+    blockpicker_extend_controller2.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
+    blockpicker_align_controller1.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
+    blockpicker_align_controller2.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
+
  }

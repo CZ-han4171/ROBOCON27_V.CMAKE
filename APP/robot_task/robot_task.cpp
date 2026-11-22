@@ -26,6 +26,7 @@
 #include "control_task.h"
 #include "debug_task.h"
 #include "fsm_task.h"
+#include "block_picker_task.h"
 
 /* module层接口头文件 */
 
@@ -41,6 +42,7 @@ extern osThreadId_t uart5ProcessTaskHandle;
 extern osThreadId_t Debug_TaskHandle;
 extern osThreadId_t ChassisTaskHandle;
 extern osThreadId_t ControlTaskHandle;
+extern osThreadId_t BlockPickerTaskHandle;
 extern osThreadId_t FsmTaskHandle;
 extern osThreadId_t usbcdcProcessTaskHandle;
 extern osThreadId_t usbcdcSendTaskHandle;
@@ -94,6 +96,15 @@ void osTaskInit(void) {
   };
   ControlTaskHandle =
       osThreadNew(controlTask, NULL, &ControlTaskHandle_attributes);
+
+  const osThreadAttr_t BlockPickerTaskHandle_attributes = {
+      .name = "BlockPicker_TaskHandle",
+      .stack_size = 256 * 4,
+      .priority = (osPriority_t)osPriorityNormal,
+  };
+  BlockPickerTaskHandle =
+      osThreadNew(blockPickerTask, NULL, &BlockPickerTaskHandle_attributes);
+
   const osThreadAttr_t FsmTaskHandle_attributes = {
       .name = "Fsm_TaskHandle",
       .stack_size = 512 * 4,
