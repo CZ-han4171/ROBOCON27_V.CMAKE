@@ -1,0 +1,55 @@
+/**
+ * @file robot_setup.cpp
+ * @author CZhan
+ * @brief
+ * @version 1.0
+ * @date 2026-10-26
+ *
+ * @copyright
+ *
+ * @attention :
+ * @note :
+ * @versioninfo :
+ */
+#include "ControlOptimize.hpp"
+#include "MotorControl.hpp"
+#include "chassis_task.h"
+#include "Axis.hpp"
+#include "Motor.hpp"
+#include "chassis_solution.hpp"
+#include "com_config.hpp"
+#include "pid_controller.hpp"
+#include "tool.hpp"
+#include "topic_pool.h"
+#include "topics.hpp"
+#include "robot_devices.hpp"
+#include <array>
+#include <math.h>
+#include <sys/types.h>
+
+PidParam M2006_P38_SpeedPid(3000.0f, 16600.0f, 0.0f, 10000.0f, 0.0f, IMCREATEMENT_OF_OUT);
+PidParam M2006_P38_PosPid(3.0f,0.4f,0.01f,5*M_PI,0.5f*kDegToRad,NONE);
+PlanParam M2006_P38_PlanParam(M_PI,M_PI,10*M_PI);
+
+PidParam M3508_P19_SpeedPid(4000.0f, 8600.0f, 0.0f, 16000.0f, 0.0f, IMCREATEMENT_OF_OUT);
+PidParam M3508_P19_PosPid(3.0f,0.4f,0.01f,2*M_PI,0.5f*kDegToRad,NONE);
+PlanParam M3508_P19_PlanParam(4.0f*M_PI,4.0f*M_PI,10*M_PI);
+
+PidParam U8Lite_SpeedPid(100.0f,200.0f,0.0f,30000.0f,0.0f,IMCREATEMENT_OF_OUT);
+PidParam U8Lite_PosPid(3.0f,0.4f,0.01f,2*M_PI,0.5f*kDegToRad,NONE);
+PlanParam U8Lite_PlanParam(4.0f*M_PI,4.0f*M_PI,10*M_PI);
+
+PidParam SwerveSteer_M2006_SpeedPid(3000.0f, 16600.0f, 0.0f, 10000.0f, 0.0f, IMCREATEMENT_OF_OUT);
+PidParam SwerveSteer_M2006_PosPid(3.0f,0.8f,0.0f,25.0f*M_PI,0.05f*kDegToRad,NONE);
+PlanParam SwerveSteer_M2006_PlanParam(100.0f*M_PI,100.0f*M_PI, 10.0f*M_PI);
+
+MitParam AutoHomeParam_meter(-0.1f,0.0f,0.0f,0.0f,10.0f);
+MitParam AutoHomeParam_rad(-M_PI,0.0f,0.0f,0.0f,1.0f);
+
+void RobotDevices_Init() {
+    // can 总线初始化
+    fdcan1_bus.init();
+    fdcan2_bus.init();
+    fdcan3_bus.init();
+
+ }

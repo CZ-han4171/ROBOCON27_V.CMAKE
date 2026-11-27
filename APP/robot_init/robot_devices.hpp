@@ -11,9 +11,47 @@
  * @note :
  * @versioninfo :
  */
+#include "DDPanTilt_solution.hpp"
+#include "ArmSkyandBall_solution.hpp"
 #include "main.h"
 #include "Motor.hpp"
 #include "MotorControl.hpp"
 #include "Axis.hpp"
 #include "Encoder.hpp"
 
+//差速云台
+extern C610Motor VP_L_motor;
+extern C610Motor VP_R_motor;
+extern DJIMotorController VP_L_motor_controller;
+extern DJIMotorController VP_R_motor_controller;
+extern DD_PanTilt DD_pantilt;
+
+//前伸
+extern C610Motor EVP_motor;
+extern C610Motor EClaw_motor;
+extern DJIMotorController EVP_motor_controller;
+extern DJIMotorController EClaw_motor_controller;
+extern GeneralAxis<1,1> EVP;
+extern GeneralAxis<1,1> EClaw;
+
+//二级抬升
+extern C620Motor DL_L_motor;
+extern C620Motor DL_R_motor;
+extern DJIMotorController DL_L_motor_controller;
+extern DJIMotorController DL_R_motor_controller;
+extern GeneralAxis<1,2> DL;
+
+//微动抬升
+extern C610Motor ML_L_motor;
+extern C610Motor ML_R_motor;
+extern DJIMotorController ML_L_motor_controller;
+extern DJIMotorController ML_R_motor_controller;
+extern GeneralAxis<1,2> ML;
+
+//顶部夹爪
+extern C610Motor Claw_motor;
+extern DJIMotorController Claw_motor_controller;
+extern GeneralAxis<1,1> Claw;
+
+extern GeneralAxis<4,5> arm_skyandballs_axes;
+extern Arm_SkyandBall arm_skyandball;

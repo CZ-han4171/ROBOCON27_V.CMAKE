@@ -46,10 +46,51 @@ PlanParam SwerveSteer_M2006_PlanParam(100.0f*M_PI,100.0f*M_PI, 10.0f*M_PI);
 MitParam AutoHomeParam_meter(-0.1f,0.0f,0.0f,0.0f,10.0f);
 MitParam AutoHomeParam_rad(-M_PI,0.0f,0.0f,0.0f,1.0f);
 
+const GeneralAxis<1, 2>::AutoHomeParam DL_home{AutoHomeParam_meter, 0.0f};
+const GeneralAxis<4, 5>::AutoHomeParam arm_skyandballs_axes_home{AutoHomeParam_meter, 0.0f};
+const DD_PanTilt::AutoHomeParam DDPT_pitch_home{AutoHomeParam_rad, 0.0f}; 
+
 void RobotDevices_Init() {
     // can 总线初始化
     fdcan1_bus.init();
     fdcan2_bus.init();
     fdcan3_bus.init();
 
- }
+    VP_L_motor.init();
+    VP_R_motor.init();
+    VP_L_motor_controller.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
+    VP_R_motor_controller.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
+    DD_pantilt.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
+
+    EVP_motor.init();
+    EClaw_motor.init();
+    EVP_motor_controller.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
+    EClaw_motor_controller.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
+    // EVP.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
+    // EClaw.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
+
+    DL_L_motor.init();
+    DL_R_motor.init();
+    DL_L_motor_controller.init(M3508_P19_SpeedPid, M3508_P19_PosPid);
+    DL_R_motor_controller.init(M3508_P19_SpeedPid, M3508_P19_PosPid);
+    DL.init(Control_Improvement::COSPLAN, M3508_P19_PlanParam, M3508_P19_PosPid);
+
+    ML_L_motor.init();
+    ML_R_motor.init();
+    ML_L_motor_controller.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
+    ML_R_motor_controller.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
+    // ML.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
+
+    Claw_motor.init();
+    Claw_motor_controller.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
+    // Claw.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
+
+    DD_pantilt.ConfigLimit({0, 1}, {{0.0f, 180.0f * kDegToRad}, {0.0f, 360.0f * kDegToRad}});
+    DL.ConfigLimit({0}, {{0.0f, 0.730f}});
+    arm_skyandballs_axes.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
+    arm_skyandballs_axes.ConfigLimit({0, 1, 2, 3}, {{0.0f, 0.3f}, {0.0f, 0.3f}, {0.0f, 0.05f}, {0.0f, 0.05f}});
+
+    DL.ConfigAutoHome({0}, {DL_home});
+    arm_skyandballs_axes.ConfigAutoHome({0, 1, 2, 3}, {arm_skyandballs_axes_home, arm_skyandballs_axes_home, arm_skyandballs_axes_home, arm_skyandballs_axes_home});
+    DD_pantilt.ConfigAutoHome({0}, {DDPT_pitch_home});
+}
