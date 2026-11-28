@@ -35,6 +35,8 @@ volatile uint8_t g_pick_cmd = 0;
 volatile uint8_t g_pick_stop = 0;
 volatile float g_pick_angle_rad = 1.56f;  
 volatile uint8_t g_init_step = 0;
+volatile uint8_t g_fin_lin = 0;
+volatile uint8_t g_fin_rot = 0;
 
 void BlockPickerCmd::Start(BlockPicker::Action a, float angle_rad)
 {
@@ -123,7 +125,9 @@ void blockPickerTask(void *argument) {
           g_extend1_spd = vm[1]; g_extend2_spd = vm[2];
           g_extend1_pos = pm[1]; g_extend2_pos = pm[2];
           g_align1_pos  = pr[0]; g_align2_pos  = pr[1]; }
-
+        g_fin_lin = blockpicker_meter_axis.getAxisfinish() ? 1 : 0;
+        g_fin_rot = blockpicker_rad_axis.getAxisfinish() ? 1 : 0;
+        
         if (g_pick_stop) { picker.abort(); g_pick_stop = 0; g_pick_cmd = 0; }
 
         if (g_pick_cmd != 0)

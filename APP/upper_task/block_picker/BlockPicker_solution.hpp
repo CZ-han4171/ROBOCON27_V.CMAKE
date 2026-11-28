@@ -131,29 +131,7 @@ public:
         rot_.setAxisSpeed(rot_speed_cmd_);
     }
 
-    bool isAtTarget()
-    {
-        const auto lp = lin_.getAxisPos();
-        for (std::size_t i = 0; i < kLinearCount; ++i)
-        {
-            if (fabsf(lp[i] - lin_pos_cmd_[i]) > tol_lin_)
-            {
-                return false;
-            }
-        }
-
-        const auto rp = rot_.getAxisPos();
-        for (std::size_t i = 0; i < kRotaryCount; ++i)
-        {
-            if (fabsf(rp[i] - rot_pos_cmd_[i]) > tol_rot_)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
+    
     enum class Step { kIdle, kRunning, kDone, kFault };
     
     enum class Action { kPickExtend, kPickBack, kPlaceExtend, kPlaceBack};
@@ -271,7 +249,7 @@ public:
 
         if (d.wait_motion)
         {
-            if (isAtTarget())
+            if (lin_.getAxisfinish() && rot_.getAxisfinish())
             {
                 advance();
                 return;
@@ -347,8 +325,6 @@ private:
    GeneralAxis<3, 3> &lin_;
     GeneralAxis<2, 2> &rot_;
     Geometry geometry_;
-    float tol_lin_ = 0.005f;
-    float tol_rot_ = 0.02f;
     bool hold_done_ = false;
     std::array<float, kLinearCount> lin_speed_cmd_{};
     std::array<float, kLinearCount> lin_pos_cmd_{};

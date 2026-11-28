@@ -46,10 +46,10 @@ PlanParam SwerveSteer_M2006_PlanParam(100.0f*M_PI,100.0f*M_PI, 10.0f*M_PI);
 MitParam AutoHomeParam_meter(-0.1f,0.0f,0.0f,0.0f,10.0f);
 MitParam AutoHomeParam_rad(-M_PI,0.0f,0.0f,0.0f,1.0f);
 
-PlanParam BlockPicker_Lin_PlanParam(2.0f, 0.3f, 0.08f);                      
-PidParam  BlockPicker_Lin_PosPid(3.0f, 0.4f, 0.0f, 0.02f, 0.0005f, NONE); 
-PlanParam BlockPicker_Rot_PlanParam(2.0f, 2.0f, 0.6f);
-PidParam  BlockPicker_Rot_PosPid(3.0f, 0.4f, 0.0f, 1.00f, 0.02f, NONE);
+PlanParam BlockPicker_Lin_PlanParam(2.0f, 0.8f, 0.28f);                      
+PidParam  BlockPicker_Lin_PosPid(3.0f, 0.4f, 0.0f, 0.05f, 0.0005f, NONE); 
+PlanParam BlockPicker_Rot_PlanParam(2.0f, 2.0f, 2.47f);
+PidParam  BlockPicker_Rot_PosPid(3.0f, 0.4f, 0.0f, 1.50f, 0.02f, NONE);
 
 MitParam BlockPicker_Lin_HomeMit(-0.1f, 0.0f, 0.0f, 0.0f, 100.0f);
 MitParam BlockPicker_Rot_HomeMit(-1.0f, 0.0f, 0.0f, 0.0f, 0.15f);
@@ -79,14 +79,16 @@ void RobotDevices_Init() {
     blockpicker_extend_controller2.init(BlockPicker_Extend_SpeedPid, M2006_P38_PosPid);
     blockpicker_align_controller1.init(BlockPicker_Align_SpeedPid, M2006_P38_PosPid);
     blockpicker_align_controller2.init(BlockPicker_Align_SpeedPid, M2006_P38_PosPid);
-    blockpicker_meter_axis.init(Control_Improvement::SPEEDPLAN,
+    blockpicker_meter_axis.init(Control_Improvement::COSPLAN,
                                 BlockPicker_Lin_PlanParam, BlockPicker_Lin_PosPid);
-    blockpicker_rad_axis.init(Control_Improvement::SPEEDPLAN,
+    blockpicker_rad_axis.init(Control_Improvement::COSPLAN,
                               BlockPicker_Rot_PlanParam, BlockPicker_Rot_PosPid);
     blockpicker_meter_axis.ConfigLimit({1, 2},
                                        {{0.002f, 0.199f},
                                         {0.002f, 0.199f}});
     blockpicker_meter_axis.ConfigStallSpeed(0.003f);
+    blockpicker_meter_axis.ConfigFinishParam(0.004f, 0.05f);   // 4mm / 50mm/s
+    blockpicker_rad_axis.ConfigFinishParam(0.02f,  0.20f);    // 0.02rad / 0.2rad/s
     blockpicker_rad_axis.ConfigLimit({0, 1},
                                      {{-1.58f, 1.58f},
                                       {-1.58f, 1.58f}});
