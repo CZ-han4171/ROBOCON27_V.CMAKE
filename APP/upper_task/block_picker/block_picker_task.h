@@ -15,4 +15,12 @@
 #include "FreeRTOS.h"
 #include "cmsis_os.h"
 #include "task.h"
+#include "BlockPicker_solution.hpp" 
+namespace BlockPickerCmd {
+    void    Start(BlockPicker::Action a, float angle_rad);
+    bool    Done();
+    bool    Fault();
+    uint8_t Step();
+    void    Stop();
+}
 void blockPickerTask(void *argument);

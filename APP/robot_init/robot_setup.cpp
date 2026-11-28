@@ -46,13 +46,16 @@ PlanParam SwerveSteer_M2006_PlanParam(100.0f*M_PI,100.0f*M_PI, 10.0f*M_PI);
 MitParam AutoHomeParam_meter(-0.1f,0.0f,0.0f,0.0f,10.0f);
 MitParam AutoHomeParam_rad(-M_PI,0.0f,0.0f,0.0f,1.0f);
 
-PlanParam BlockPicker_Lin_PlanParam(0.2f, 0.2f, 0.05f);                      
-PidParam  BlockPicker_Lin_PosPid(3.0f, 0.4f, 0.0f, 0.10f, 0.002f, NONE); 
-PlanParam BlockPicker_Rot_PlanParam(1.0f, 1.0f, 0.5f);
-PidParam  BlockPicker_Rot_PosPid(3.0f, 0.4f, 0.0f, 1.00f, 0.01f, NONE);
-// Tspeed 的符号需上电确认方向后修正
-MitParam BlockPicker_Lin_HomeMit(-0.1f, 0.0f, 0.0f, 0.0f, 2.0f);
-MitParam BlockPicker_Rot_HomeMit(-M_PI, 0.0f, 0.0f, 0.0f, 0.5f);
+PlanParam BlockPicker_Lin_PlanParam(2.0f, 0.3f, 0.08f);                      
+PidParam  BlockPicker_Lin_PosPid(3.0f, 0.4f, 0.0f, 0.02f, 0.0005f, NONE); 
+PlanParam BlockPicker_Rot_PlanParam(2.0f, 2.0f, 0.6f);
+PidParam  BlockPicker_Rot_PosPid(3.0f, 0.4f, 0.0f, 1.00f, 0.02f, NONE);
+
+MitParam BlockPicker_Lin_HomeMit(-0.1f, 0.0f, 0.0f, 0.0f, 100.0f);
+MitParam BlockPicker_Rot_HomeMit(-1.0f, 0.0f, 0.0f, 0.0f, 0.15f);
+// 吸取机构速度环
+PidParam BlockPicker_Extend_SpeedPid(3000.0f, 16600.0f, 0.0f, 10000.0f, 0.0f, IMCREATEMENT_OF_OUT);
+PidParam BlockPicker_Align_SpeedPid (1500.0f, 2500.0f, 0.0f, 10000.0f, 0.0f, IMCREATEMENT_OF_OUT);
 void RobotDevices_Init() {
     // can 总线初始化
     fdcan1_bus.init();
@@ -66,27 +69,31 @@ void RobotDevices_Init() {
     blockpicker_extend_motor2.init();
     blockpicker_align_motor1.init();
     blockpicker_align_motor2.init();
-    blockpicker_lift_motor.setMotorTurqueConstant(0.3f * 20.0f / 16384.0f);       
-    blockpicker_extend_motor1.setMotorTurqueConstant(0.18f * 10.0f / 10000.0f);   
+    blockpicker_lift_motor.setMotorTurqueConstant(0.3f * 20.0f / 16384.0f);
+    blockpicker_extend_motor1.setMotorTurqueConstant(0.18f * 10.0f / 10000.0f);
     blockpicker_extend_motor2.setMotorTurqueConstant(0.18f * 10.0f / 10000.0f);
     blockpicker_align_motor1.setMotorTurqueConstant(0.18f * 10.0f / 10000.0f);
     blockpicker_align_motor2.setMotorTurqueConstant(0.18f * 10.0f / 10000.0f);
     blockpicker_lift_controller.init(M3508_P19_SpeedPid, M3508_P19_PosPid);
-    blockpicker_extend_controller1.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
-    blockpicker_extend_controller2.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
-    blockpicker_align_controller1.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
-    blockpicker_align_controller2.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
+    blockpicker_extend_controller1.init(BlockPicker_Extend_SpeedPid, M2006_P38_PosPid);
+    blockpicker_extend_controller2.init(BlockPicker_Extend_SpeedPid, M2006_P38_PosPid);
+    blockpicker_align_controller1.init(BlockPicker_Align_SpeedPid, M2006_P38_PosPid);
+    blockpicker_align_controller2.init(BlockPicker_Align_SpeedPid, M2006_P38_PosPid);
     blockpicker_meter_axis.init(Control_Improvement::SPEEDPLAN,
                                 BlockPicker_Lin_PlanParam, BlockPicker_Lin_PosPid);
     blockpicker_rad_axis.init(Control_Improvement::SPEEDPLAN,
                               BlockPicker_Rot_PlanParam, BlockPicker_Rot_PosPid);
-    // 方向确认后再启用。启用后上电即开始回零，
-    //       回零期间所有速度/位置指令都会被 AutoHome_solve() 吞掉。
-    // blockpicker_meter_axis.ConfigAutoHome({0, 1, 2},
-    //     {{BlockPicker_Lin_HomeMit, 0.0f},
-    //      {BlockPicker_Lin_HomeMit, 0.0f},
-    //      {BlockPicker_Lin_HomeMit, 0.0f}});
-    // blockpicker_rad_axis.ConfigAutoHome({0, 1},
-    //     {{BlockPicker_Rot_HomeMit, 0.0f},
-    //      {BlockPicker_Rot_HomeMit, 0.0f}});
- }
+    blockpicker_meter_axis.ConfigLimit({1, 2},
+                                       {{0.002f, 0.199f},
+                                        {0.002f, 0.199f}});
+    blockpicker_meter_axis.ConfigStallSpeed(0.003f);
+    blockpicker_rad_axis.ConfigLimit({0, 1},
+                                     {{-1.58f, 1.58f},
+                                      {-1.58f, 1.58f}});
+    blockpicker_meter_axis.ConfigAutoHome({1, 2},
+                                          {{BlockPicker_Lin_HomeMit, 0.0f},
+                                           {BlockPicker_Lin_HomeMit, 0.0f}});
+    blockpicker_rad_axis.ConfigAutoHome({0, 1},
+                                        {{BlockPicker_Rot_HomeMit, 0.0f},
+                                         {BlockPicker_Rot_HomeMit, 0.0f}});
+}

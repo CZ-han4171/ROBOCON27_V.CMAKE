@@ -102,6 +102,12 @@ public:
         AutoHome_complete = false;
     }
 
+    void ConfigStallSpeed(float v)
+    {
+        if (v > 0.0f)
+            stall_speed_thresh_ = v;
+    }
+
     void Limit_solve(ControlFloatArray &Axis_pos_in){
         for(std::size_t i = 0 ; i < ControlCount ; ++i){
             if(is_limit_[i])Axis_pos_in[i] = std::clamp(Axis_pos_in[i], travel_limit_[i].min, travel_limit_[i].max);
@@ -140,7 +146,7 @@ public:
                                     motor_rad_per_output_[motor_count];
                 motor_count++;
             }
-            if(fabsf(Axis_actual_speed_[i]) < 0.1f && fabsf(torque) > fabsf(estimated_torque)*0.8f){
+            if(fabsf(Axis_actual_speed_[i]) < stall_speed_thresh_ && fabsf(torque) > fabsf(estimated_torque)*0.8f){
                 stall_params_[i].Unstall_time = 0.0f;
                 stall_params_[i].Stall_time += dt;
                 if(stall_params_[i].Stall_time >= stall_timeout_s_){
@@ -259,6 +265,7 @@ public:
 
     std::array<PositionControlOptions, ControlCount> position_options_;
     std::array<AxisStallParam, ControlCount> stall_params_;
+    float stall_speed_thresh_ = 0.1f; 
     std::array<AutoHomeParam, ControlCount> auto_home_params_;
     bool AutoHome_complete = true;
 

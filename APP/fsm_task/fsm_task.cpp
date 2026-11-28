@@ -2,8 +2,8 @@
  * @file fsm_task.cpp
  * @author ErenH
  * @brief 全局比赛流程状态机
- * @version 0.1
- * @date 2026-11-07
+ * @version 0.2
+ * @date 2026-11-27
  *
  * 
  * @note 状态树：
@@ -11,10 +11,12 @@
  *      Root
  *       ├─ Disabled        急停 / 遥控失联 / 未就绪：输出全零
  *       ├─ Idle            待命：底盘不动，等比赛阶段
- *       └─ Running         比赛中
- *           ├─ Auto        自动阶段
- *         
- *          
+ *       └─ Running{
+ *               WaitCmd        
+ *               PickExtend    
+ *               PickBack       
+ *               PlaceExtend   
+ *               PlaceBack      
  */
 
 #define HFSM2_DISABLE_TYPEINDEX
@@ -24,6 +26,12 @@
 #include "rm_pocket.hpp"
 #include "topic_pool.h"
 #include "topics.hpp"
+#include "block_picker_task.h"
+
+volatile uint8_t g_fsm_cmd  = 0;   // 1=PickExtend 2=PickBack 3=PlaceExtend 4=PlaceBack
+volatile uint8_t g_fsm_stop = 0;
+volatile uint8_t g_fsm_stage = 0;
+volatile uint32_t g_fsm_beat = 0;
 
 osThreadId_t FsmTaskHandle;
 
@@ -53,14 +61,18 @@ using M = hfsm2::MachineT<hfsm2::Config::ContextT<FsmContext&>>;
 struct Disabled;
 struct Idle;
 struct Running;
-struct Auto;
+struct WaitCmd;
+struct PickExtend;
+struct PickBack;
+struct PlaceExtend;
+struct PlaceBack;
+
 
 using FSM = M::PeerRoot<
     Disabled,
     Idle,
-    M::Composite<Running,Auto>
+    M::Composite<Running, WaitCmd, PickExtend, PickBack, PlaceExtend, PlaceBack>
 >;
-
 // 事件：遥控掉线，边沿事件适合用 react()
 struct RcLostEvent {};
 
@@ -110,7 +122,7 @@ struct Running : FSM::State {
         }
         if (x.stage == 1)
         {
-            control.changeTo<Auto>();
+            control.changeTo<WaitCmd>(); 
             return;
         }   
     }
@@ -120,11 +132,53 @@ struct Running : FSM::State {
     using FSM::State::react;
 };
 
-
-struct Auto : FSM::State {
+struct WaitCmd : FSM::State {
     void update(FullControl& control) {
-        // 示例：自动阶段先给个恒定前进
-        control.context().cmd = pub_chassis_cmd{0.5f, 0.0f, 0.0f};
+         if (g_fsm_stop) { BlockPickerCmd::Stop(); g_fsm_stop = 0; return; }
+        if (g_fsm_cmd == 1)      { g_fsm_cmd = 0; control.changeTo<PickExtend>(); }
+        else if (g_fsm_cmd == 2) { g_fsm_cmd = 0; control.changeTo<PickBack>(); }
+        else if (g_fsm_cmd == 3) { g_fsm_cmd = 0; control.changeTo<PlaceExtend>(); }
+        else if (g_fsm_cmd == 4) { g_fsm_cmd = 0; control.changeTo<PlaceBack>(); }
+    }
+};
+
+struct PickExtend : FSM::State {
+    void enter(Control& control) {
+        BlockPickerCmd::Start(BlockPicker::Action::kPickExtend, 1.57f);
+    }
+    void update(FullControl& control) {
+        if (BlockPickerCmd::Fault())     control.changeTo<WaitCmd>();
+        else if (BlockPickerCmd::Done()) control.changeTo<WaitCmd>();
+    }
+};
+
+struct PickBack : FSM::State {
+    void enter(Control& control) {
+        BlockPickerCmd::Start(BlockPicker::Action::kPickBack,  1.57f);
+    }
+    void update(FullControl& control) {
+        if (BlockPickerCmd::Fault())     control.changeTo<WaitCmd>();
+        else if (BlockPickerCmd::Done()) control.changeTo<WaitCmd>();
+    }
+};
+
+struct PlaceExtend : FSM::State {
+    void enter(Control& control) {
+        BlockPickerCmd::Start(BlockPicker::Action::kPlaceExtend,  1.57f);
+    }
+    void update(FullControl& control) {
+        if (BlockPickerCmd::Fault())     control.changeTo<WaitCmd>();
+        else if (BlockPickerCmd::Done()) control.changeTo<WaitCmd>();
+    }
+};
+
+struct PlaceBack : FSM::State {
+        void enter(Control& control) {
+            BlockPickerCmd::Start(BlockPicker::Action::kPlaceBack, 1.57f);
+    }
+    void update(FullControl& control) {
+        if (BlockPickerCmd::Fault())     control.changeTo<WaitCmd>();
+        else if (BlockPickerCmd::Done()) control.changeTo<WaitCmd>();
     }
 };
 
@@ -140,7 +194,7 @@ pub_RM_Data g_rm{};
 }  // namespace
 
 // 调试器 watch 窗口里看状态用
-volatile float fsm_watch[4] = {0};
+volatile float fsm_watch[9] = {0};
 
 
 void fsmTask(void *argument) {
@@ -163,22 +217,42 @@ void fsmTask(void *argument) {
                 case RM_2_POS_SW_State_t::DOWN:   g_context.stage = 1; break;
             }
         }
-                     
-        const bool alive_now = (now - rcUpdateTime) <= kRcTimeout;
+              
+        /*const bool alive_now = (now - rcUpdateTime) <= kRcTimeout;
         if (g_context.rc_alive && !alive_now) {
             g_fsm.react(RcLostEvent{});  
         }
-        g_context.rc_alive = alive_now;
-
+        g_context.rc_alive = alive_now;*/
+         // Ozone 手动覆盖（没有遥控器时用）
+        if (g_fsm_stage != 0)
+        {
+            // 调试模式：完全绕开遥控器
+            g_context.stage    = 1;
+            g_context.rc_alive = true;
+            g_context.estop    = false;
+        }
+        else
+        {
+            const bool alive_now = (now - rcUpdateTime) <= kRcTimeout;
+            if (g_context.rc_alive && !alive_now) {
+                g_fsm.react(RcLostEvent{});
+            }
+            g_context.rc_alive = alive_now;
+        }
         
         g_fsm.update();
-
-        fsm_chassis_cmd.Publish(g_context.cmd);  
+        ++g_fsm_beat;
+        fsm_chassis_cmd.Publish(g_context.cmd);
 
         fsm_watch[0] = g_fsm.isActive<Disabled>() ? 1.0f : 0.0f;
-        fsm_watch[1] = g_fsm.isActive<Idle>()     ? 1.0f : 0.0f;
-        fsm_watch[2] = g_fsm.isActive<Running>()  ? 1.0f : 0.0f;
-        fsm_watch[3] = g_fsm.isActive<Auto>()     ? 1.0f : 0.0f;
+        fsm_watch[1] = g_fsm.isActive<Idle>() ? 1.0f : 0.0f;
+        fsm_watch[2] = g_fsm.isActive<Running>() ? 1.0f : 0.0f;
+        fsm_watch[3] = g_fsm.isActive<WaitCmd>() ? 1.0f : 0.0f;
+        fsm_watch[4] = g_fsm.isActive<PickExtend>() ? 1.0f : 0.0f;
+        fsm_watch[5] = g_fsm.isActive<PickBack>() ? 1.0f : 0.0f;
+        fsm_watch[6] = g_fsm.isActive<PlaceExtend>() ? 1.0f : 0.0f;
+        fsm_watch[7] = g_fsm.isActive<PlaceBack>() ? 1.0f : 0.0f;
+        fsm_watch[8] = g_fsm.isActive<Running>() ? 1.0f : 0.0f;
 
         vTaskDelayUntil(&currentTime, pdMS_TO_TICKS(5));
     }
