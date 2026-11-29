@@ -16,6 +16,9 @@ extern "C" {
 // 第 4 路 CAN 任务：5 ms 周期，同时被 INT# 和"有帧要发"唤醒
 void can4BusTask(void *argument);
 
+// 第 4 路 CAN 组帧发送任务：100 Hz，只负责组帧 + 入队（和 can3SendTask 同角色）
+void can4SendTask(void *argument);
+
 #ifdef __cplusplus
 }
 #endif

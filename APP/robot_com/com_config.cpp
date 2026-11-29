@@ -56,6 +56,7 @@ osThreadId_t CAN1_Send_TaskHandle;
 osThreadId_t CAN2_Send_TaskHandle;
 osThreadId_t CAN3_Send_TaskHandle;
 osThreadId_t CAN4_Send_TaskHandle;
+osThreadId_t CAN4_Bus_TaskHandle;
 osThreadId_t uart2ProcessTaskHandle;
 osThreadId_t uart3ProcessTaskHandle;
 osThreadId_t uart3SendTaskHandle;

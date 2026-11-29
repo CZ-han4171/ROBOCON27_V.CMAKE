@@ -33,6 +33,7 @@ extern osThreadId_t CAN1_Send_TaskHandle;
 extern osThreadId_t CAN2_Send_TaskHandle;
 extern osThreadId_t CAN3_Send_TaskHandle;
 extern osThreadId_t CAN4_Send_TaskHandle;
+extern osThreadId_t CAN4_Bus_TaskHandle;
 extern osThreadId_t uart3SendTaskHandle;
 extern osThreadId_t uart2ProcessTaskHandle;
 extern osThreadId_t uart3ProcessTaskHandle;
@@ -71,13 +72,21 @@ void osTaskInit(void) {
   CAN3_Send_TaskHandle =
       osThreadNew(can3SendTask, NULL, &CAN3_SendTaskHandle_attributes);
 
-  // 第 4 路 CAN FD（SPI 转 MCP2518FD），5ms 周期 + INT 唤醒
-  const osThreadAttr_t CAN4_SendTaskHandle_attributes = {
-      .name = "CAN4_Send_TaskHandle",
+  // 第 4 路 CAN FD（SPI 转 MCP2518FD）：链路任务，5ms 周期 + INT 唤醒
+  const osThreadAttr_t CAN4_BusTaskHandle_attributes = {
+      .name = "CAN4_Bus_TaskHandle",
       .stack_size = 384 * 4,
       .priority = (osPriority_t)osPriorityNormal,
   };
-  CAN4_Send_TaskHandle = osThreadNew(can4BusTask, NULL, &CAN4_SendTaskHandle_attributes);
+  CAN4_Bus_TaskHandle = osThreadNew(can4BusTask, NULL, &CAN4_BusTaskHandle_attributes);
+
+  // 第 4 路 CAN FD：组帧发送任务（和 can3SendTask 同角色，100 Hz）
+  const osThreadAttr_t CAN4_SendTaskHandle_attributes = {
+      .name = "CAN4_Send_TaskHandle",
+      .stack_size = 256 * 4,
+      .priority = (osPriority_t)osPriorityNormal,
+  };
+  CAN4_Send_TaskHandle = osThreadNew(can4SendTask, NULL, &CAN4_SendTaskHandle_attributes);
 
   const osThreadAttr_t DebugTaskHandle_attributes = {
       .name = "Debug_TaskHandle",

@@ -13,6 +13,8 @@
 #include "main.h"
 #include "spi.h"
 
+#include "robot_devices.hpp"  // can4_motor1
+
 #include <cstring>
 
 namespace SpiCanApp {
@@ -152,6 +154,26 @@ void Can4Bus::txService() {
 }
 
 } // namespace SpiCanApp
+extern "C" void can4SendTask(void *argument) {
+  (void)argument;
+  using namespace SpiCanApp;
+
+  TickType_t currentTime = xTaskGetTickCount();
+  CanBus::ClassicPack pack;
+  pack.type = CanBus::Type::STANDARD;
+
+  uint8_t len = 8;
+  const uint32_t can4_motor_ids[4] = {0x201, 0, 0, 0};  // 槽位 0 = 电调 ID 1
+
+  for (;;) {
+    pack.id = 0x200;  // DJI Group 1（ID1~4）
+    int16_t commands[4] = {0};
+    commands[0] = static_cast<int16_t>(can4_motor1.cmdTrans());  // 0x201
+    packDJIMotorCanMsg(pack.id, can4_motor_ids, commands, 4, pack.data, len);
+    (void)can4_bus.addCanMsg(pack);
+    vTaskDelayUntil(&currentTime, 10);  // 100 Hz，MCP2518FD 的 TXQ 只有单槽
+  }
+}
 
 extern "C" void can4BusTask(void *argument) {
   (void)argument;
@@ -253,6 +275,9 @@ extern "C" void can4BusTask(void *argument) {
     }
   }
 }
+ 
+// 真正写入帧的是can4BusTask
+
 
 extern "C" void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
   if (GPIO_Pin == INT_CAN_Pin) {
