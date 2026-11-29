@@ -107,7 +107,7 @@ O.K.
 | 任务已创建 | `mem32 0x200006b8`（`uxCurrentNumberOfTasks`） | **0x11 = 17 个任务** ✅ |
 | 调度器在跑 | 采样 PC | 落在 `prvIdleTask` / `prvCheckTasksWaitingTermination`（`0x08012670+`），PSP 非 0 ✅ |
 
-> 复现脚本：`tools/jlink_state_probe.jlink`（地址随固件重编译会变，用前先 `arm-none-eabi-nm build\Debug\ROBOCON27_V.CMAKE.elf` 查 `uwTick` / `xTickCount` / `uxCurrentNumberOfTasks` 的地址并替换文件里的 `0x2000....`）。
+> 复现：用 `J-Link Commander` 手敲 `mem32 <符号地址> 1`（地址用 `arm-none-eabi-nm build\Windows\Debug\ROBOCON27_V.CMAKE.elf` 现查，别写死）。
 
 ### ⚠️ VTref = 4.86 V 的隐患（待你确认）
 

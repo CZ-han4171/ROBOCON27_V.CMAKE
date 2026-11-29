@@ -76,7 +76,7 @@ Stats g_stats;
 
 Stats snapshot() { return g_stats; }
 
-Can4Bus g_can4Bus;
+Can4Bus can4_bus;
 
 // ---- Can4Bus：设备表 + 发送队列 ----
 uint8_t Can4Bus::registerDevice(CanDevice *device) {
@@ -97,32 +97,14 @@ uint8_t Can4Bus::registerDevice(CanDevice *device) {
   return 2;  // 设备表满
 }
 
-bool Can4Bus::addCanMsg(const Pack &pack) {
-  if (static_cast<size_t>(pack.len) > sizeof(pack.data)) {
-    return false;
-  }
+uint8_t Can4Bus::addCanMsg(const ClassicPack &pack) {
   if (txQueue_.TryPush(pack) != Algorithm::QueueError::OK) {
-    return false;
+    return 1;                       // 队列满
   }
   if (tx_notify_ != nullptr) {
-    tx_notify_();
+    tx_notify_();                   // 唤醒 can4BusTask
   }
-  return true;
-}
-
-bool Can4Bus::addCanMsg(uint32_t id, const uint8_t data[8], uint8_t len,
-                        bool ext, bool fd, bool brs) {
-  if (data == nullptr || len > 8) {
-    return false;
-  }
-  Pack pack;
-  pack.id = id;
-  pack.len = len;
-  pack.ext = ext;
-  pack.fd = fd;
-  pack.brs = fd && brs;
-  std::memcpy(pack.data, data, len);
-  return addCanMsg(pack);
+  return 0;
 }
 
 void Can4Bus::dispatch(const BspCan::FdFrame &frame) {
@@ -150,74 +132,33 @@ void Can4Bus::dispatch(const BspCan::FdFrame &frame) {
 }
 
 void Can4Bus::txService() {
-  Pack pack;
-  while (!g_transport.chip().txQueueFull() &&
-         txQueue_.TryPop(pack) == Algorithm::QueueError::OK) {
+
+  ClassicPack pack;
+  while (!g_transport.chip().txQueueFull() &&txQueue_.TryPop(pack) == Algorithm::QueueError::OK) {
     BspCan::FdFrame frame;
-    frame.id = pack.id;
-    frame.len = pack.len;
-    frame.ext = pack.ext;
-    frame.fdf = pack.fd;
-    frame.brs = pack.brs;
-    std::memcpy(frame.data, pack.data, pack.len);
-    if (!g_transport.send(frame)) {
-      ++g_stats.txLost;
-    } else {
-      ++g_stats.txFrames;
+    frame.id  = pack.id;
+    frame.ext = (pack.type == CanBus::Type::EXTENDED);
+    frame.len = static_cast<uint8_t>(pack.DLC);   // DJI 帧恒 8
+    frame.fdf = false;                            // 只用经典帧
+    frame.brs = false;
+    std::memcpy(frame.data, pack.data, 8);
+    if (!g_transport.send(frame)) { 
+      ++g_stats.txLost; 
+    } 
+    else { 
+      ++g_stats.txFrames; 
     }
   }
 }
 
-// ---- 对外发送接口 ----
-bool sendFrame(uint32_t id, const uint8_t *data, uint8_t len, bool ext,
-               bool fd) {
-  // 片选和芯片内部状态不允许并发访问：这个口只给 can4SendTask
-  if (osThreadGetId() != g_taskId) {
-    return false;
-  }
-  if (data == nullptr || len > BspCan::Mcp2518fd::kMaxPayload) {
-    return false;
-  }
-  BspCan::FdFrame f;
-  f.id = id;
-  f.len = len;
-  f.ext = ext;
-  f.fdf = fd;
-  f.brs = fd;
-  std::memcpy(f.data, data, len);
-  return g_transport.send(f);
-}
-
-uint8_t can4Attach(CanDevice *dev) { return g_can4Bus.registerDevice(dev); }
-
-bool can4Send(uint32_t id, const uint8_t *data, uint8_t len, bool ext, bool fd) {
-  if (data == nullptr) {
-    return false;
-  }
-  if (osThreadGetId() == g_taskId) {  // 本任务直发，省掉入队 + 唤醒
-    return sendFrame(id, data, len, ext, fd);
-  }
-  if (len > sizeof(Can4Bus::Pack::data)) {
-    return false;  // 跨任务只能发 8 字节
-  }
-  Can4Bus::Pack pack;
-  pack.id = id;
-  pack.len = len;
-  pack.ext = ext;
-  pack.fd = fd;
-  pack.brs = fd;
-  std::memcpy(pack.data, data, len);
-  return g_can4Bus.addCanMsg(pack);
-}
-
 } // namespace SpiCanApp
 
-extern "C" void can4SendTask(void *argument) {
+extern "C" void can4BusTask(void *argument) {
   (void)argument;
   using namespace SpiCanApp;
 
   g_taskId = osThreadGetId();
-  g_can4Bus.setTxNotify(&notifyTxPending);
+  can4_bus.setTxNotify(&notifyTxPending);
 
   for (;;) {
     // 5 ms 超时，或被 INT# / 新帧立即唤醒
@@ -255,11 +196,11 @@ extern "C" void can4SendTask(void *argument) {
         break;
       }
       ++g_stats.rxFrames;
-      g_can4Bus.dispatch(frame);
+      can4_bus.dispatch(frame);
     }
 
     // ---------------- 发帧 ----------------
-    g_can4Bus.txService();
+    can4_bus.txService();
 
     // ---------------- 清中断标志 ----------------
     // INT# 是电平信号，不清标志就不会回到高电平

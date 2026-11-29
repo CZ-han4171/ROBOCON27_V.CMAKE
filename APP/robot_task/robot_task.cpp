@@ -77,7 +77,7 @@ void osTaskInit(void) {
       .stack_size = 384 * 4,
       .priority = (osPriority_t)osPriorityNormal,
   };
-  CAN4_Send_TaskHandle = osThreadNew(can4SendTask, NULL, &CAN4_SendTaskHandle_attributes);
+  CAN4_Send_TaskHandle = osThreadNew(can4BusTask, NULL, &CAN4_SendTaskHandle_attributes);
 
   const osThreadAttr_t DebugTaskHandle_attributes = {
       .name = "Debug_TaskHandle",

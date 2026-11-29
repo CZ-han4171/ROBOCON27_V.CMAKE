@@ -62,5 +62,5 @@ extern DJIMotorController lift3508_controller;
 extern LinearAxis lift3508_axis;
 
 // CAN4（SPI + MCP2518FD）上的电机：manager 传 nullptr，
-// 由 SpiCanApp::can4Attach() 挂到 g_can4Bus
+//由 com_config 里的 can4_bus.registerDevice() 挂到 CAN4 总线
 extern C610Motor can4_motor1;

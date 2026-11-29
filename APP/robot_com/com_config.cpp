@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file com_config.cpp
  * @author Keten (2863861004@qq.com) lxlx
  * @brief 全局通信配置，包含can设备、串口设备、协议解析等
@@ -230,7 +230,6 @@ uint8_t comServiceInit() {
   fdcan1_bus.registerDevice(&U8_motor3);
   fdcan1_bus.registerDevice(&U8_motor4);
 
- 
 
   fdcan3_bus.registerDevice(&chassis_motor1);
   fdcan3_bus.registerDevice(&chassis_motor2);
@@ -242,8 +241,8 @@ uint8_t comServiceInit() {
   fdcan2_bus.registerDevice(&arm4310_motor);
   fdcan2_bus.registerDevice(&lift3508_motor);
 
-  // CAN4（SPI + MCP2518FD）：设备走独立的 g_can4Bus，不经过 CanBus
-  SpiCanApp::can4Attach(&can4_motor1);
+  // CAN4（SPI + MCP2518FD）：设备挂到 CAN4 自己的总线，不经过 CanBus
+  SpiCanApp::can4_bus.registerDevice(&can4_motor1);
 
   // 串口外设
   uart2_rx_semphore = osSemaphoreNew(1, 0, NULL);
@@ -374,11 +373,11 @@ void can3SendTask(void *argument) {
 
   for (;;) {
     // 一帧固定打包 4 个槽位：0x201~0x204
-    pack.id = 0x200; // DJI Group 2
+    pack.id = 0x200;  // DJI Group 1
     int16_t commands[4] = {0};
     commands[0] = static_cast<int16_t>(chassis_motor1.cmdTrans()); // 0x201
     commands[1] = static_cast<int16_t>(chassis_motor2.cmdTrans()); // 0x202
-    commands[2] = static_cast<int16_t>(chassis_motor3.cmdTrans()); // 0x203   
+    commands[2] = static_cast<int16_t>(chassis_motor3.cmdTrans()); // 0x203
     commands[3] = static_cast<int16_t>(chassis_motor4.cmdTrans()); // 0x204
     packDJIMotorCanMsg(pack.id, chassis_motor_ids, commands, 4, pack.data, len);
     fdcan3_bus.addCanMsg(pack);

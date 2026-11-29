@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file control_task.cpp
  * @author 大帅将军 / lxlx
  * @brief
@@ -121,7 +121,6 @@ void controlTask(void *argument) {
         }
         control_rm_cmd_last = control_rm_cmd;
 
-
         {
             rm_cmd.linear_x_ = JoyToVelocity(control_rm_cmd.joyLHori, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
             rm_cmd.linear_y_ = JoyToVelocity(control_rm_cmd.joyLVert, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
@@ -144,6 +143,7 @@ void controlTask(void *argument) {
             }
             /////////////////debug end///////////////////////
         }
+        bspCanBusOffService();
 
         chassis_data_pub.Publish(robot_v_aim_cmd);
 
