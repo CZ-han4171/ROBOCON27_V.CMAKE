@@ -38,6 +38,12 @@ volatile uint8_t g_init_step = 0;
 volatile uint8_t g_fin_lin = 0;
 volatile uint8_t g_fin_rot = 0;
 
+static void PumpOut(BlockPicker::Cup cup, bool on)
+{
+    const uint16_t pin = (cup == BlockPicker::Cup::First) ? GPIO_PIN_3 : GPIO_PIN_4;
+    HAL_GPIO_WritePin(GPIOG, pin, on ? GPIO_PIN_SET : GPIO_PIN_RESET);
+}
+
 void BlockPickerCmd::Start(BlockPicker::Action a, float angle_rad)
 {
     g_pick_done  = 0;
@@ -65,6 +71,9 @@ void BlockPickerCmd::Stop() { g_pick_stop = 1; }
 
 void blockPickerTask(void *argument) {
     TickType_t currentTime = xTaskGetTickCount();
+    
+    picker.ConfigPump(PumpOut); 
+
     for (;;)
     {
         static uint8_t  init_step = 0;
@@ -127,7 +136,7 @@ void blockPickerTask(void *argument) {
           g_align1_pos  = pr[0]; g_align2_pos  = pr[1]; }
         g_fin_lin = blockpicker_meter_axis.getAxisfinish() ? 1 : 0;
         g_fin_rot = blockpicker_rad_axis.getAxisfinish() ? 1 : 0;
-        
+
         if (g_pick_stop) { picker.abort(); g_pick_stop = 0; g_pick_cmd = 0; }
 
         if (g_pick_cmd != 0)
@@ -135,6 +144,7 @@ void blockPickerTask(void *argument) {
             picker.start(static_cast<BlockPicker::Action>(g_pick_cmd - 1), {g_pick_angle_rad});
             g_pick_cmd = 0;
         }
+
         picker.update();
 
         g_pick_done  = picker.isDone()  ? 1 : 0;

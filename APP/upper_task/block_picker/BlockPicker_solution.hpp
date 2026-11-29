@@ -141,7 +141,8 @@ public:
         float  extend_m;
         float  align_rad;
         bool   align_from_cmd;
-        int8_t pump;          // 0=不动 1=开 2=关
+        int8_t pump1;         // 0=不动 1=开 2=关  
+        int8_t pump2;         // 0=不动 1=开 2=关  
         bool   wait_motion;
         uint16_t tmo;
     };
@@ -149,33 +150,39 @@ public:
     static constexpr float kNoMove = 1.0e9f;
     
      static constexpr StepDef kPickExtendTable[] = {
-      //   lift      extend     align      fromCmd pump wait  tmo
-        {  kNoMove,  kNoMove,  0.0f,      false,  0,   true,  3000 }, // 1 回中点
-        { /*-0.030f*/kNoMove,   kNoMove,  kNoMove,   false,  0,   true,  1000 }, // 2 升降到吸取位
-        {  kNoMove,  0.199f,  kNoMove,    true,   0,   true,  5000 }, // 3 伸出+转取块角
-        {  kNoMove,  kNoMove,  kNoMove,   false,  1,   false,  300 }, // 4 开泵
+      //   lift      extend     align      fromCmd pump1 pump2 wait  tmo
+        {  kNoMove,  kNoMove,  0.0f,      false,   0,     0,  true,  3000 }, // 1 回中点
+        { /*-0.030f*/kNoMove,   kNoMove,  kNoMove,   false,  0,     0,  true,  1000 }, // 2 升降到吸取位
+        {  kNoMove,  0.199f,  kNoMove,    true,   0,     0,  true,  5000 }, // 3 伸出+转取块角
+        {  kNoMove,  kNoMove,  kNoMove,   false,  1,     1,  false,  300 }, // 4 开泵
         
     };
+
      static constexpr StepDef kPickBackTable[] = {
-      //   lift      extend     align      fromCmd pump wait  tmo
-        {  /*0.0f*/kNoMove,     kNoMove,  kNoMove,   false,  0,   true,  1000 }, // 1 升到最高
-        {  kNoMove,  0.001f,     0.0f,   false,  0,   true,  5000 }, // 2 回中点 缩回
+      //   lift      extend     align      fromCmd pump1 pump2 wait  tmo
+        {  /*0.0f*/kNoMove,     kNoMove,  kNoMove,   false,  0,     0,  true,  1000 }, // 1 升到最高
+        {  kNoMove,  0.001f,     0.0f,   false,  0,     0,  true,  5000 }, // 2 回中点 缩回
     };
+
     static constexpr StepDef kPlaceExtendTable[] = {
-      //   lift      extend     align     fromCmd pump wait  tmo
-        {  kNoMove,  0.199f,  kNoMove,    true,   0,   true,  5000 }, // 1 伸出+转取块角
+      //   lift      extend     align     fromCmd pump1 pump2 wait  tmo
+        {  kNoMove,  0.199f,  kNoMove,    true,   0,     0,  true,  5000 }, // 1 伸出+转取块角
     };
+
      static constexpr StepDef kPlaceBackTable[] = {
-      //   lift      extend     align     fromCmd pump wait  tmo
-        { /*-0.030f*/kNoMove,   kNoMove,  kNoMove,   false,  0,   true,  4000 }, // 1 升降到吸取位
-        {  kNoMove,  kNoMove,  kNoMove,   false,  2,   false,  300 }, // 2 关泵
-        {  /*0.0f*/kNoMove,     kNoMove,  kNoMove,   false,  0,   true,  1000 }, // 3 升到最高
-        {  kNoMove,  0.001f,      0.0f,   false,  0,   true,  5000 }, // 4 缩回
+      //   lift      extend     align     fromCmd pump1 pump2 wait  tmo
+        { /*-0.030f*/kNoMove,   kNoMove,  kNoMove,   false,  0,     0,  true,  4000 }, // 1 升降到吸取位
+        {  kNoMove,  kNoMove,  kNoMove,   false,  2,     2,  false,  300 }, // 2 关泵
+        {  /*0.0f*/kNoMove,     kNoMove,  kNoMove,   false,  0,     0,  true,  1000 }, // 3 升到最高
+        {  kNoMove,  0.001f,      0.0f,   false,  0,     0,  true,  5000 }, // 4 缩回
     };
+
     struct PickCmd
     {
         float pick_angle_rad = 0.0f;
     };
+
+    void ConfigPump(std::function<void(Cup, bool)> f) { pump_ctl_ = f; }
 
     void start(Action action, const PickCmd &cmd)
     {
@@ -239,10 +246,10 @@ public:
                 rot_pos_cmd_[kAlign1] = d.align_rad;
                 rot_pos_cmd_[kAlign2] = d.align_rad;
             }
-            if (d.pump == 1 && pump_ctl_)
-                pump_ctl_(true);
-            if (d.pump == 2 && pump_ctl_)
-                pump_ctl_(false);
+            if (d.pump1 == 1 && pump_ctl_) pump_ctl_(Cup::First,  true);
+            if (d.pump1 == 2 && pump_ctl_) pump_ctl_(Cup::First,  false);
+            if (d.pump2 == 1 && pump_ctl_) pump_ctl_(Cup::Second, true);
+            if (d.pump2 == 2 && pump_ctl_) pump_ctl_(Cup::Second, false);
         }
         lin_.setAxisPos(lin_pos_cmd_);
         rot_.setAxisPos(rot_pos_cmd_);
@@ -277,42 +284,51 @@ public:
     {
         ++step_idx_;
         step_ms_ = 0;
-        if (step_idx_ >= table_len()) step_ = Step::kDone;
+        if (step_idx_ >= table_len())
+            step_ = Step::kDone;
     }
 
-   const StepDef *table() const
-{
-    switch (action_)
+    const StepDef *table() const
     {
-    case Action::kPickBack:    return kPickBackTable;
-    case Action::kPlaceExtend: return kPlaceExtendTable;
-    case Action::kPlaceBack:   return kPlaceBackTable;
-    case Action::kPickExtend:
-    default:                   return kPickExtendTable;
+        switch (action_)
+        {
+        case Action::kPickBack:
+            return kPickBackTable;
+        case Action::kPlaceExtend:
+            return kPlaceExtendTable;
+        case Action::kPlaceBack:
+            return kPlaceBackTable;
+        case Action::kPickExtend:
+        default:
+            return kPickExtendTable;
+        }
     }
-}
 
-std::size_t table_len() const
-{
-    switch (action_)
+    std::size_t table_len() const
     {
-    case Action::kPickBack:    return sizeof(kPickBackTable)    / sizeof(StepDef);
-    case Action::kPlaceExtend: return sizeof(kPlaceExtendTable) / sizeof(StepDef);
-    case Action::kPlaceBack:   return sizeof(kPlaceBackTable)   / sizeof(StepDef);
-    case Action::kPickExtend:
-    default:                   return sizeof(kPickExtendTable)  / sizeof(StepDef);
+        switch (action_)
+        {
+        case Action::kPickBack:
+            return sizeof(kPickBackTable) / sizeof(StepDef);
+        case Action::kPlaceExtend:
+            return sizeof(kPlaceExtendTable) / sizeof(StepDef);
+        case Action::kPlaceBack:
+            return sizeof(kPlaceBackTable) / sizeof(StepDef);
+        case Action::kPickExtend:
+        default:
+            return sizeof(kPickExtendTable) / sizeof(StepDef);
+        }
     }
-}
 
     bool isDone() const
     {
         return step_ == Step::kDone;
     }
-    
+
     bool isFault() const { return step_ == Step::kFault; }
-    
-    uint8_t stepIndex() const { return static_cast<uint8_t>(step_idx_); } 
-    
+
+    uint8_t stepIndex() const { return static_cast<uint8_t>(step_idx_); }
+
     void abort()
     {
         stop();
@@ -333,7 +349,7 @@ private:
     Step step_ = Step::kIdle;
     PickCmd cmd_{};
     uint16_t step_ms_ = 0;
-    std::function<void(bool)> pump_ctl_;
+    std::function<void(Cup, bool)> pump_ctl_;
     Action action_ = Action::kPickExtend;     
     std::size_t step_idx_ = 0;       
 };
