@@ -83,8 +83,8 @@ void controlTask(void *argument) {
             
             /////////////////debug end///////////////////////
         }
-        bspCanBusOffService();
 
+        // bspCanBusOffService();
         vTaskDelayUntil(&currentTime, 1);
     }
 }
