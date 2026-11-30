@@ -27,7 +27,7 @@
 #include "tool.hpp"
 #include <initializer_list>
 
-#define stall_timeout_s_ 1.0f // 自动归位检测时长
+#define stall_timeout_s_ 1.5f // 自动归位检测时长
 #define unstuck_timeout_s_ 0.05f // 判断电机正常运转时长
 
 template <std::size_t ControlCount,std::size_t MotorCount> // 控制对象个数，电机个数
@@ -149,7 +149,7 @@ public:
                                     motor_rad_per_output_[motor_count];
                 motor_count++;
             }
-            if(fabsf(Axis_actual_speed_[i]) < 0.1f && fabsf(Axis_actual_torque_[i]) > fabsf(estimated_torque)*0.8f){
+            if(fabsf(Axis_actual_speed_[i]) < 0.001f && fabsf(Axis_actual_torque_[i]) > fabsf(estimated_torque)*0.8f){
                 stall_params_[i].Unstall_time = 0.0f;
                 stall_params_[i].Stall_time += dt;
                 if(stall_params_[i].Stall_time >= stall_timeout_s_){

@@ -22,7 +22,7 @@
 
 #include "fsm_task.h"
 #include "rm_pocket.hpp"
-#include "topic_pool.h"
+#include "topic_pool.hpp"
 #include "topics.hpp"
 
 osThreadId_t FsmTaskHandle;

@@ -12,6 +12,10 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS ON)
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS ON)
+
 
 # Define the build type
 if(NOT CMAKE_BUILD_TYPE)
@@ -86,11 +90,10 @@ include_sub_directories_recursively(${CMAKE_SOURCE_DIR}/APP)
 include_sub_directories_recursively(${CMAKE_SOURCE_DIR}/BSP)
 include_sub_directories_recursively(${CMAKE_SOURCE_DIR}/Module)
 include_sub_directories_recursively(${CMAKE_SOURCE_DIR}/Algorithm)
-# 第三方库头文件（HFSM2 v2.12.1，header-only）
-include_sub_directories_recursively(${CMAKE_SOURCE_DIR}/ThirdParty)
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
-    # Add user defined include paths
+    "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/eigen"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/HFSM2/include"
 )
 
 # Add project symbols (macros)

@@ -43,6 +43,7 @@ extern osThreadId_t uart4ProcessTaskHandle;
 extern osThreadId_t uart5ProcessTaskHandle;
 extern osThreadId_t Debug_TaskHandle;
 extern osThreadId_t ChassisTaskHandle;
+extern osThreadId_t ChassisDataTaskHandle;
 extern osThreadId_t ControlTaskHandle;
 extern osThreadId_t FsmTaskHandle;
 extern osThreadId_t usbcdcProcessTaskHandle;
@@ -100,11 +101,19 @@ void osTaskInit(void) {
 
   const osThreadAttr_t ChassisTaskHandle_attributes = {
       .name = "Chassis_TaskHandle",
-      .stack_size = 256 * 4,
+      .stack_size = 1024 * 4,
       .priority = (osPriority_t)osPriorityNormal,
   };
   ChassisTaskHandle =
       osThreadNew(chassisTask, NULL, &ChassisTaskHandle_attributes);
+
+  const osThreadAttr_t ChassisDataTaskHandle_attributes = {
+      .name = "ChassisData_TaskHandle",
+      .stack_size = 128 * 4,
+      .priority = (osPriority_t)osPriorityNormal,
+  };
+  ChassisDataTaskHandle =
+      osThreadNew(ChassisDataTask, NULL, &ChassisDataTaskHandle_attributes);
 
   const osThreadAttr_t ControlTaskHandle_attributes = {
       .name = "Control_TaskHandle",
