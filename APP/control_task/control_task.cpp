@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file control_task.cpp
  * @author 大帅将军 / lxlx
  * @brief
@@ -83,6 +83,7 @@ void controlTask(void *argument) {
             
             /////////////////debug end///////////////////////
         }
+        bspCanBusOffService();
 
         vTaskDelayUntil(&currentTime, 1);
     }
