@@ -28,124 +28,118 @@
 osThreadId_t FsmTaskHandle;
 
 
-namespace {
+// namespace {
 
 
 
 //  Context：状态之间、状态与任务之间共享的数据
-struct FsmContext {
+// struct FsmContext {
    
-    bool  rc_alive   = false;
-    bool  estop      = false;
+//     bool  rc_alive   = false;
+//     bool  estop      = false;
     
    
-    pub_chassis_cmd cmd{};
-};
+//     pub_chassis_cmd cmd{};
+// };
 
 
 // 结构声明：编译期就固定下来，运行时不能增删状态
 //    PeerRoot：根下面的几个并列分支
 //    Composite：子状态机，同一时刻只有一个孩子活着
 
-using M = hfsm2::MachineT<hfsm2::Config::ContextT<FsmContext&>>;
+// using M = hfsm2::MachineT<hfsm2::Config::ContextT<FsmContext&>>;
 
-struct Disabled;
-struct Idle;
+// struct Disabled;
+// struct Idle;
 
 
-using FSM = M::PeerRoot<
-    Disabled,
-    Idle
+// using FSM = M::PeerRoot<
+//     Disabled,
+//     Idle
     
->;
+// >;
 
 // 事件：遥控掉线，边沿事件适合用 react()
-struct RcLostEvent {};
+// struct RcLostEvent {};
 
-struct Disabled : FSM::State {
-    void enter(Control& control) {
-        control.context().cmd = pub_chassis_cmd{};   
-    }
-    void update(FullControl& control) {
-        const auto& x = control.context();
-        if (x.estop || !x.rc_alive) return;
-        control.changeTo<Idle>();
-    }
-};
+// struct Disabled : FSM::State {
+//     void enter(Control& control) {
+//         control.context().cmd = pub_chassis_cmd{};   
+//     }
+//     void update(FullControl& control) {
+//         const auto& x = control.context();
+//         if (x.estop || !x.rc_alive) return;
+//         control.changeTo<Idle>();
+//     }
+// };
 
 
 
-struct Idle : FSM::State {
-    void enter(Control& control) {
-        control.context().cmd = pub_chassis_cmd{};
-    }
-    void update(FullControl& control) {
-        auto& x = control.context();
-        x.cmd = pub_chassis_cmd{};
-        if (x.estop) { control.changeTo<Disabled>(); return; }
+// struct Idle : FSM::State {
+//     void enter(Control& control) {
+//         control.context().cmd = pub_chassis_cmd{};
+//     }
+//     void update(FullControl& control) {
+//         auto& x = control.context();
+//         x.cmd = pub_chassis_cmd{};
+//         if (x.estop) { control.changeTo<Disabled>(); return; }
        
-    }
-    void react(const RcLostEvent&, EventControl& control) {
-        control.changeTo<Disabled>();
-    }
-    using FSM::State::react; 
-};
+//     }
+//     void react(const RcLostEvent&, EventControl& control) {
+//         control.changeTo<Disabled>();
+//     }
+//     using FSM::State::react; 
+// };
+
+// //实例与通信
+// FsmContext g_context{};
+// FSM::Instance g_fsm{g_context};  
+
+// TypedTopicSubscriber<pub_RM_Data>     g_rm_sub("rm", 8);
+// pub_RM_Data g_rm{};
+// TypedTopicPublisher<pub_chassis_cmd>  fsm_chassis_cmd("fsm_chassis_cmd");
 
 
-
-
-
-
-
-
-//实例与通信
-FsmContext g_context{};
-FSM::Instance g_fsm{g_context};  
-
-TypedTopicSubscriber<pub_RM_Data>     g_rm_sub("rm", 8);
-TypedTopicPublisher<pub_chassis_cmd>  fsm_chassis_cmd("fsm_chassis_cmd");
-pub_RM_Data g_rm{};
-
-}  // namespace
+// }  // namespace
 
 // 调试器 watch 窗口里看状态用
-volatile float fsm_watch[2] = {0};
+// volatile float fsm_watch[2] = {0};
 
 
 void fsmTask(void *argument) {
     (void)argument;
 
-    constexpr TickType_t kRcTimeout = pdMS_TO_TICKS(500);
+    // constexpr TickType_t kRcTimeout = pdMS_TO_TICKS(500);
     TickType_t currentTime = xTaskGetTickCount();
-    TickType_t rcUpdateTime = currentTime - kRcTimeout - 1;
+    // TickType_t rcUpdateTime = currentTime - kRcTimeout - 1;
     
     for (;;) {
-        const TickType_t now = xTaskGetTickCount();
+        // const TickType_t now = xTaskGetTickCount();
 
         
-        if (g_rm_sub.TryGet(&g_rm)) {
-            rcUpdateTime = now;
-           // g_context.estop  = (g_rm.swA == RM_2_POS_SW_State_t::DOWN);
+        // if (g_rm_sub.TryGet(&g_rm)) {
+        //     rcUpdateTime = now;
+        //    // g_context.estop  = (g_rm.swA == RM_2_POS_SW_State_t::DOWN);
            
-           // switch (g_rm.swD) {
-           //     case RM_2_POS_SW_State_t::UP:     g_context.stage = 0; break;
-           //     case RM_2_POS_SW_State_t::DOWN:   g_context.stage = 1; break;
-           //}
-        }
+        //    // switch (g_rm.swD) {
+        //    //     case RM_2_POS_SW_State_t::UP:     g_context.stage = 0; break;
+        //    //     case RM_2_POS_SW_State_t::DOWN:   g_context.stage = 1; break;
+        //    //}
+        // }
                      
-        const bool alive_now = (now - rcUpdateTime) <= kRcTimeout;
-        if (g_context.rc_alive && !alive_now) {
-            g_fsm.react(RcLostEvent{});  
-        }
-        g_context.rc_alive = alive_now;
+        // const bool alive_now = (now - rcUpdateTime) <= kRcTimeout;
+        // if (g_context.rc_alive && !alive_now) {
+        //     g_fsm.react(RcLostEvent{});  
+        // }
+        // g_context.rc_alive = alive_now;
 
         
-        g_fsm.update();
+        // g_fsm.update();
 
-        fsm_chassis_cmd.Publish(g_context.cmd);  
+        // fsm_chassis_cmd.Publish(g_context.cmd);  
 
-        fsm_watch[0] = g_fsm.isActive<Disabled>() ? 1.0f : 0.0f;
-        fsm_watch[1] = g_fsm.isActive<Idle>()     ? 1.0f : 0.0f;
+        // fsm_watch[0] = g_fsm.isActive<Disabled>() ? 1.0f : 0.0f;
+        // fsm_watch[1] = g_fsm.isActive<Idle>()     ? 1.0f : 0.0f;
         
 
         vTaskDelayUntil(&currentTime, pdMS_TO_TICKS(5));
