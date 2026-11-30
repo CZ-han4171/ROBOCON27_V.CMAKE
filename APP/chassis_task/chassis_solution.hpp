@@ -14,12 +14,15 @@
 #pragma once
 
 #include "Axis.hpp"
+#include "Eigen/Core"
 #include "Encoder.hpp"
 #include "Motor.hpp"
 #include "bsp_dwt.h"
 #include "pid_controller.hpp"
 #include "topic_pool.hpp"
 #include "tool.hpp"
+
+#include <Eigen/Dense>
 
 #include <array>
 #include <cmath>
@@ -71,31 +74,64 @@ public:
           geometries_(geometries) {
     }
 
-    // void configureGeometry(const Geometry &geometry) { geometry_ = geometry; }
+    // void configureGeometry(const Geometry &geometry) { 
+    //     geometries_ = geometry;
+    // }
+
+    void InitMatrix(){
+        is_init = false;
+
+        KinematicsMatrix kinematics_matrix_tmp;
+        for( std::size_t i = 0 ; i < WheelCount ; ++i){
+            if(!std::isfinite(geometries_[i].wheel_diameter_m) || 
+               !std::isfinite(geometries_[i].x_m) || !std::isfinite(geometries_[i].y_m) || 
+               !std::isfinite(geometries_[i].rolling_angle_rad) || 
+               geometries_[i].wheel_diameter_m <= 0.0f){
+                return;
+            }
+
+            const float Cos = cosf(geometries_[i].rolling_angle_rad);
+            const float Sin = sinf(geometries_[i].rolling_angle_rad);
+
+            kinematics_matrix_tmp(i,0) = Cos;
+            kinematics_matrix_tmp(i,1) = Sin;
+            kinematics_matrix_tmp(i,2) = geometries_[i].x_m*Sin - geometries_[i].y_m*Cos;
+        }
+
+        Eigen::ColPivHouseholderQR<KinematicsMatrix> qr(kinematics_matrix_tmp);
+        if (qr.rank() != 3)return;
+
+        // ForwardMatrix forward_matrix_tmp = qr.solve(Eigen::Matrix<float, 4, 4>::Identity());
+        
+        kinematics_matrix_ = kinematics_matrix_tmp;
+        forward_matrix_ = qr.solve(Eigen::Matrix<float, WheelCount, WheelCount>::Identity());
+
+        is_init = true;
+    }
 
     // 运动学正解
     Chassis_data forwardKinematics(Chassis_data chassis_data_in) const {
         Chassis_data chassis_data_tmp{};
 
-        // const float kCosYaw = cosf(yaw_);
-        // const float kSinYaw = sinf(yaw_);
+        WheelSpeed Wheel_actual_speed_meter;
 
-        // constexpr float kSqrt2 = sqrt(2.0f); // √2
-        // const float rad_s_to_mps = geometry_.wheel_diameter_m / 2.0f;
-        // const float vx_body = (-Wheel_actual_speed_rad[0] + Wheel_actual_speed_rad[1] - Wheel_actual_speed_rad[2] + Wheel_actual_speed_rad[3])
-        //                   *rad_s_to_mps*kSqrt2/4.0f;
-        // const float vy_body = ( Wheel_actual_speed_rad[0] + Wheel_actual_speed_rad[1] - Wheel_actual_speed_rad[2] - Wheel_actual_speed_rad[3])
-        //                   *rad_s_to_mps*kSqrt2/4.0f;
-        // const float w_body  = ( Wheel_actual_speed_rad[0] + Wheel_actual_speed_rad[1] + Wheel_actual_speed_rad[2] + Wheel_actual_speed_rad[3])
-        //                   /(4.0f*);
+        for( std::size_t i = 0 ; i < WheelCount ; ++i ){
+            float volatile_linear = Wheel_actual_speed_rad[i]*geometries_[i].wheel_diameter_m*0.5f;
+            Wheel_actual_speed_meter(i) = volatile_linear;
+        }
 
-        // chassis_data_tmp.vx =  vx_body*kCosYaw - vy_body*kSinYaw;
-        // chassis_data_tmp.vy =  vx_body*kSinYaw + vy_body*kCosYaw;
-        // chassis_data_tmp.w  =  w_body;
+        const BodyVector actual = forward_matrix_*Wheel_actual_speed_meter;
 
-        // chassis_data_tmp.x  = chassis_data_in.x + chassis_data_tmp.vx*dt;
-        // chassis_data_tmp.y  = chassis_data_in.y + chassis_data_tmp.vy*dt;
-        // chassis_data_tmp.yaw= yaw_;
+        const float kCosYaw = cosf(yaw_);
+        const float kSinYaw = sinf(yaw_);
+
+        chassis_data_tmp.vx =  actual(0)*kCosYaw - actual(1)*kSinYaw;
+        chassis_data_tmp.vy =  actual(0)*kSinYaw + actual(1)*kCosYaw;
+        chassis_data_tmp.w  =  actual(2);
+
+        chassis_data_tmp.x  = chassis_data_in.x + chassis_data_tmp.vx*dt;
+        chassis_data_tmp.y  = chassis_data_in.y + chassis_data_tmp.vy*dt;
+        chassis_data_tmp.yaw= yaw_;
 
         return chassis_data_tmp;
     }
@@ -103,32 +139,32 @@ public:
     // 运动学逆解：输入底盘速度命令，输出每个轮子的目标角速度(rad/s)
     std::array<float, 4> inverseKinematics(
         const pub_chassis_cmd &cmd) const {
-        const float vx = cmd.linear_x_;
-        const float vy = cmd.linear_y_;
-        const float wz = cmd.omega_;
+        BodyVector body_vector_tmp;
+        body_vector_tmp(0) = cmd.linear_x_;
+        body_vector_tmp(1) = cmd.linear_y_;
+        body_vector_tmp(2) = cmd.omega_;
+        // const float vx = cmd.linear_x_;
+        // const float vy = cmd.linear_y_;
+        // const float wz = cmd.omega_;
 
-        // const float rotation_term = geometry_.track_width_m * 0.5f * wz;
-
-        // constexpr float kInvSqrt2 = 0.70710678f; // 1/√2
+        WheelSpeed wheel_volatiles = kinematics_matrix_*body_vector_tmp;
 
         std::array<float,WheelCount> volatiles;
         for( std::size_t i = 0 ; i < WheelCount ; ++i){
-            const float Cos = cosf(geometries_[i].rolling_angle_rad);
-            const float Sin = sinf(geometries_[i].rolling_angle_rad);
+            volatiles[i] = wheel_volatiles(i) / (0.5f * geometries_[i].wheel_diameter_m);
+            // const float Cos = cosf(geometries_[i].rolling_angle_rad);
+            // const float Sin = sinf(geometries_[i].rolling_angle_rad);
 
-            volatiles[i] = (vx*Cos + vy*Sin + wz*(geometries_[i].x_m*Sin - geometries_[i].y_m*Cos))/geometries_[i].wheel_diameter_m;
+            // volatiles[i] = (vx*Cos + vy*Sin + wz*(geometries_[i].x_m*Sin - geometries_[i].y_m*Cos))/geometries_[i].wheel_diameter_m;
+
         }
         return volatiles;
-        // const float v_lu = (-vx + vy) * kInvSqrt2 + rotation_term;
-        // const float v_ru = ( vx + vy) * kInvSqrt2 + rotation_term;
-        // const float v_ld = (-vx - vy) * kInvSqrt2 + rotation_term;
-        // const float v_rd = ( vx - vy) * kInvSqrt2 + rotation_term;
-
-        // const float mps_to_rad_s = 2.0f / geometry_.wheel_diameter_m;
     }
 
     // 输入底盘速度命令，完成 解算→Axis速度设置
     void run(const pub_chassis_cmd &cmd) {
+        if(!is_init) return ;
+
         dt = DWT_GetDeltaT(&DWT_CNT);
         Wheel_traget_speed_rad = inverseKinematics(cmd);
         OmniWheels_.setAxisSpeed(Wheel_traget_speed_rad);
@@ -141,12 +177,25 @@ public:
     void SendChassisData(Chassis_data chassis_data_in){ chassis_data_in_ = chassis_data_in; }
 
 private:
+    using KinematicsMatrix = Eigen::Matrix<float, WheelCount, 3>;
+    using ForwardMatrix    = Eigen::Matrix<float, 3, WheelCount>;
+    using WheelSpeed       = Eigen::Matrix<float, WheelCount, 1>;
+    using BodyVector       = Eigen::Matrix<float, 3, 1>;
 
     GeneralAxis<4,4>& OmniWheels_;
     float &yaw_;
     std::array<Geometry, WheelCount> geometries_{};
+
+    bool is_init = false;
+
+    KinematicsMatrix kinematics_matrix_;
+    ForwardMatrix forward_matrix_;
+
     std::array<float, WheelCount> Wheel_traget_speed_rad;
     std::array<float, WheelCount> Wheel_actual_speed_rad;
+
+    WheelSpeed Wheel_traget_speed_rad_matrix_;
+    WheelSpeed Wheel_actual_speed_rad_matrix_;
 
     Chassis_data chassis_data_in_{};
     Chassis_data chassis_date_out_{};

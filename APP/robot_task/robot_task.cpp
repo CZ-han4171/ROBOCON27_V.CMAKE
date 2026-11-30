@@ -80,7 +80,7 @@ void osTaskInit(void) {
 
   const osThreadAttr_t ChassisTaskHandle_attributes = {
       .name = "Chassis_TaskHandle",
-      .stack_size = 256 * 4,
+      .stack_size = 1024 * 4,
       .priority = (osPriority_t)osPriorityNormal,
   };
   ChassisTaskHandle =
@@ -88,7 +88,7 @@ void osTaskInit(void) {
 
   const osThreadAttr_t ChassisDataTaskHandle_attributes = {
       .name = "ChassisData_TaskHandle",
-      .stack_size = 256 * 4,
+      .stack_size = 128 * 4,
       .priority = (osPriority_t)osPriorityNormal,
   };
   ChassisDataTaskHandle =

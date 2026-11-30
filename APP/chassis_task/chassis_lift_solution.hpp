@@ -14,6 +14,7 @@
 #pragma once
 
 #include "Axis.hpp"
+#include "bsp_dwt.h"
 #include "chassis_solution.hpp"
 #include "robot_params.hpp"
 #include "ControlOptimize.hpp"
@@ -77,6 +78,7 @@ public:
     }
 
     void run(const pub_chassis_lift_cmd &cmd){
+        dt = DWT_GetDeltaT(&DWT_CNT);
         drive_traget_speed_m_s = 2.0f*cmd.speed_x_/geometry_.wheel_diameter_m;    
         lift_traget_state_ = cmd.state_;
         complete_time = cmd.T;

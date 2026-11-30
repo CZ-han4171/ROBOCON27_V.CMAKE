@@ -46,14 +46,14 @@ TypedTopicSubscriber<pub_RM_Data> chassis_rm_sub("rm", 8);
 pub_RM_Data chassis_rm_cmd{};
 pub_RM_Data chassis_rm_last_cmd{};
 
-TypedTopicPublisher<Chassis_data> chassis_data_pub("chassis_data");
-Chassis_data chassis_data{};
+TypedTopicPublisher<Chassis_data> position_data_pub("position_data");
+Chassis_data position_data{};
 
 std::array<OmniChassis<4>::Geometry, 4> OmniChassisParam{
-    {{0.129f,0.35f,0.35f, M_PI*3.0f/4.0f},
-    {0.129f, 0.35f, -0.35f, M_PI/2.0f},
-    {0.129f,-0.35f, 0.35f,-M_PI/2.0f},
-    {0.129f,-0.35f,-0.35f,-M_PI*3.0f/4.0f}}
+    {{0.129f,0.241955f,0.241955f, M_PI*3.0f/4.0f},
+    {0.129f, 0.241955f, -0.241955f, M_PI/4.0f},
+    {0.129f,-0.241955f, 0.241955f,-M_PI*3.0f/4.0f},
+    {0.129f,-0.241955f,-0.241955f,-M_PI/4.0f}}
 };
 
 bool imu_init = false;
@@ -69,6 +69,8 @@ static inline void chassisInit() {
     if (!chassis_cmd_sub.IsValid()) {
         return;
     }
+
+    OmniChassis_solve.InitMatrix();
 }
 
 void chassisTask(void *argument) {
@@ -99,38 +101,38 @@ void ChassisDataTask(void *argument) {
     TickType_t currentTime = xTaskGetTickCount();
 
     for(;;){
-        OmniChassis_solve.SendChassisData(chassis_data);
-        ChassisLift_solve.SendChassisData(chassis_data);
+        OmniChassis_solve.SendChassisData(position_data);
+        ChassisLift_solve.SendChassisData(position_data);
 
         if(Lift_state != LiftState::Running)lift_state_last = Lift_state;
         Lift_state = ChassisLift_solve.getLiftState();
         Lift_state_traget = ChassisLift_solve.getAimLiftState();
 
         if(Lift_state == LiftState::Collapse || Lift_state == LiftState::Crouh){
-            chassis_data = OmniChassis_solve.getChassisData();
+            position_data = OmniChassis_solve.getChassisData();
         }else if(Lift_state == LiftState::FrontHold || Lift_state == LiftState::HindHold || Lift_state == LiftState::HoldUp){
-            chassis_data = ChassisLift_solve.getChassisData();
+            position_data = ChassisLift_solve.getChassisData();
         }else if(Lift_state == LiftState::Running){
             if(lift_state_last == LiftState::Crouh){
                 if(Lift_state_traget == LiftState::HoldUp){
-                    chassis_data = ChassisLift_solve.getChassisData();
+                    position_data = ChassisLift_solve.getChassisData();
                 }else {
-                    chassis_data = OmniChassis_solve.getChassisData();
+                    position_data = OmniChassis_solve.getChassisData();
                 }
             }else if(lift_state_last == LiftState::FrontHold || lift_state_last == LiftState::HindHold){
-                if(Lift_state_traget == LiftState::Crouh){
-                    chassis_data = OmniChassis_solve.getChassisData();
+                if(Lift_state_traget == LiftState::Crouh || Lift_state_traget == LiftState::Collapse){
+                    position_data = OmniChassis_solve.getChassisData();
                 }else if(Lift_state_traget == LiftState::HoldUp){
-                    chassis_data = ChassisLift_solve.getChassisData();
+                    position_data = ChassisLift_solve.getChassisData();
                 }
             }else if(lift_state_last == LiftState::HoldUp){
-                chassis_data = ChassisLift_solve.getChassisData();
+                position_data = ChassisLift_solve.getChassisData();
             }else if(lift_state_last == LiftState::Collapse){
-                chassis_data = OmniChassis_solve.getChassisData();
+                position_data = OmniChassis_solve.getChassisData();
             }
         }
 
-        chassis_data_pub.Publish(chassis_data);
+        position_data_pub.Publish(position_data);
 
         vTaskDelayUntil(&currentTime, 1);
     }
