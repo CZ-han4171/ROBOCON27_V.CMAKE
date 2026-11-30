@@ -163,17 +163,57 @@ extern "C" void HAL_FDCAN_TxFifoEmptyCallback(FDCAN_HandleTypeDef *hfdcan) {
   }
 }
 
-extern "C" void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *hfdcan) {
-  // 清除错误标志位
-  // hfdcan->ErrorCode = HAL_FDCAN_ERROR_NONE;
-  while(1){}
-}
+uint32_t error_state = 0;          // 最近一次的 FDCAN_IT_* 错误状态位
+uint32_t canErrorCount = 0;        // 协议错误次数
+uint32_t busOffRestartCount = 0;   // bus-off 自动恢复次数
+// 调试：busOffDbg[i*2] = 调用前 HAL 状态，busOffDbg[i*2+1] = HAL_FDCAN_Start 返回值
+uint32_t busOffDbg[6] = {0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
+                         0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu};
+static volatile uint32_t busOffMask = 0;  // bit0/1/2 = fdcan1/2/3 待恢复
 
-uint32_t error_state = 0;
+extern "C" void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *hfdcan) {
+  (void)hfdcan;
+  ++canErrorCount;
+}
 
 extern "C" void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *hfdcan,
                                               uint32_t ErrorStatusITs) {
-                                                error_state = ErrorStatusITs;
+  error_state = ErrorStatusITs;
+  // M_CAN 进 bus-off 后会自己把 CCCR.INIT 置 1 停机。只在中断里记标志，
+  // 真正重启放任务里做（HAL_FDCAN_Start 里有等 HAL_GetTick 的超时循环，
+  // ISR 里 FreeRTOS 的 tick 不前进，有死等风险）。
+  if ((ErrorStatusITs & FDCAN_IT_BUS_OFF) != 0U) {
+    const int8_t idx = busIndexFromHandle(hfdcan);
+    if (idx >= 0) {
+      busOffMask |= (1UL << static_cast<uint32_t>(idx));
+    }
+  }
+}
+
+void bspCanBusOffService(void) {
+  const uint32_t mask = busOffMask;
+  if (mask == 0UL) {
+    return;
+  }
+
+  FDCAN_HandleTypeDef *const handles[3] = {&hfdcan1, &hfdcan2, &hfdcan3};
+  for (uint8_t i = 0; i < 3U; ++i) {
+    if ((mask & (1UL << i)) == 0U) {
+      continue;
+    }
+    // 只清掉本次快照里的位：恢复过程中新来的 bus-off 下一次再处理
+    busOffMask &= ~(1UL << i);
+    // bus-off 之后 HAL 的 State 可能停在 BUSY，此时 HAL_FDCAN_Start() 直接返回
+    // HAL_BUSY 什么都不做（这就是"恢复了但 INIT 还在"的坑）。
+    // 按 ST 官方示例的顺序：BUSY 时先 Stop 再 Start。
+    busOffDbg[i * 2U] = static_cast<uint32_t>(handles[i]->State);
+    if (handles[i]->State == HAL_FDCAN_STATE_BUSY) {
+      (void)HAL_FDCAN_Stop(handles[i]);
+    }
+    // 清 INIT 就回到正常节点，滤波器 / 报文 RAM 配置全部保留
+    busOffDbg[i * 2U + 1U] = static_cast<uint32_t>(HAL_FDCAN_Start(handles[i]));
+    ++busOffRestartCount;
+  }
 }
 
 CanBus *CanBus::instanceByIndex(uint8_t idx) {
@@ -233,22 +273,25 @@ void CanBus::processRxInterrupt(uint32_t fifo) {
   FDCAN_RxHeaderTypeDef rx_header = {0};
   uint8_t data[8] = {0};
 
-  if (HAL_FDCAN_GetRxMessage(&impl_, fifo, &rx_header, data) != HAL_OK) {
-    return;
-  }
+  // 一次中断要把 FIFO 排空，不能只取一帧
+  while (HAL_FDCAN_GetRxFifoFillLevel(&impl_, fifo) > 0U) {
+    if (HAL_FDCAN_GetRxMessage(&impl_, fifo, &rx_header, data) != HAL_OK) {
+      return;
+    }
 
-  // 拿到can数据段长度
-  const uint8_t len = dlcToBytes(rx_header.DataLength);
-  for (uint8_t i = 0; i < kMaxDevices; ++i) {
-    if (device_[i] == nullptr) {
-      continue;
+    // 拿到can数据段长度
+    const uint8_t len = dlcToBytes(rx_header.DataLength);
+    for (uint8_t i = 0; i < kMaxDevices; ++i) {
+      if (device_[i] == nullptr) {
+        continue;
+      }
+      // 设备轮询
+      if (!device_[i]->matchRx(rx_header)) {
+        continue;
+      }
+      // 查到设备则调用其回调
+      device_[i]->onRx(data, len);
     }
-    // 设备轮询
-    if (!device_[i]->matchRx(rx_header)) {
-      continue;
-    }
-    // 查到设备则调用其回调
-    device_[i]->onRx(data, len);
   }
 }
 
