@@ -66,7 +66,7 @@ function(include_sub_directories_recursively root_dir)
 endfunction()
 
 #递归添加用户源文件
-file(GLOB_RECURSE SOURCES
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS
     "APP/*.c"
     "APP/*.cpp"
     "BSP/*.c"
@@ -93,6 +93,7 @@ include_sub_directories_recursively(${CMAKE_SOURCE_DIR}/Algorithm)
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/eigen"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/HFSM2/include"
 )
 
 # Add project symbols (macros)
