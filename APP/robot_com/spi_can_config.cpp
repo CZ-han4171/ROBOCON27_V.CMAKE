@@ -155,23 +155,60 @@ void Can4Bus::txService() {
 
 } // namespace SpiCanApp
 extern "C" void can4SendTask(void *argument) {
+  // (void)argument;
+  // using namespace SpiCanApp;
+
+  // TickType_t currentTime = xTaskGetTickCount();
+  // CanBus::ClassicPack pack;
+  // pack.type = CanBus::Type::STANDARD;
+
+  // uint8_t len = 8;
+  // const uint32_t can4_motor_ids[4] = {0x201, 0, 0, 0};  // 槽位 0 = 电调 ID 1
+
+  // for (;;) {
+  //   pack.id = 0x200;  // DJI Group 1（ID1~4）
+  //   int16_t commands[4] = {0};
+  //   commands[0] = static_cast<int16_t>(can4_motor1.cmdTrans());  // 0x201
+  //   packDJIMotorCanMsg(pack.id, can4_motor_ids, commands, 4, pack.data, len);
+  //   (void)can4_bus.addCanMsg(pack);
+  //   vTaskDelayUntil(&currentTime, 10);  // 100 Hz，MCP2518FD 的 TXQ 只有单槽
+  // }
   (void)argument;
   using namespace SpiCanApp;
 
   TickType_t currentTime = xTaskGetTickCount();
-  CanBus::ClassicPack pack;
-  pack.type = CanBus::Type::STANDARD;
 
+  CanBus::ClassicPack pack_group1;
+  pack_group1.type = CanBus::Type::STANDARD;
+  const uint32_t motor_group1_ids[4] = {0x201, 0x202, 0x203, 0x204};
+
+  CanBus::ClassicPack pack_group2;
+  pack_group2.type = CanBus::Type::STANDARD;
+  const uint32_t motor_group2_ids[4] = {0x205, 0x206, 0x207, 0x208};
   uint8_t len = 8;
-  const uint32_t can4_motor_ids[4] = {0x201, 0, 0, 0};  // 槽位 0 = 电调 ID 1
 
   for (;;) {
-    pack.id = 0x200;  // DJI Group 1（ID1~4）
-    int16_t commands[4] = {0};
-    commands[0] = static_cast<int16_t>(can4_motor1.cmdTrans());  // 0x201
-    packDJIMotorCanMsg(pack.id, can4_motor_ids, commands, 4, pack.data, len);
-    (void)can4_bus.addCanMsg(pack);
-    vTaskDelayUntil(&currentTime, 10);  // 100 Hz，MCP2518FD 的 TXQ 只有单槽
+
+    pack_group1.id = 0x200; // DJI Group 1
+    int16_t commands_group1[4] = {0};
+    commands_group1[0] = static_cast<int16_t>(0); // 0x201
+    commands_group1[1] = static_cast<int16_t>(0); // 0x202
+    commands_group1[2] = static_cast<int16_t>(0); // 0x203   
+    commands_group1[3] = static_cast<int16_t>(0); // 0x204
+    packDJIMotorCanMsg(pack_group1.id, motor_group1_ids, commands_group1, 4, pack_group1.data, len);
+    (void)can4_bus.addCanMsg(pack_group1);
+
+    // 一帧固定打包 2 个槽位：0x205~0x206
+    pack_group2.id = 0x1FF; // DJI Group 2
+    int16_t commands_group2[4] = {0};
+    commands_group2[0] = static_cast<int16_t>(0); // 0x205
+    commands_group2[1] = static_cast<int16_t>(0); // 0x206
+    commands_group2[2] = static_cast<int16_t>(0); // 0x207
+    commands_group2[3] = static_cast<int16_t>(0); // 0x208
+    packDJIMotorCanMsg(pack_group2.id, motor_group2_ids, commands_group2, 4, pack_group2.data, len);
+    (void)can4_bus.addCanMsg(pack_group2);
+
+    vTaskDelayUntil(&currentTime, 10); // 100 Hz，MCP2518FD 的 TXQ 只有单槽
   }
 }
 
