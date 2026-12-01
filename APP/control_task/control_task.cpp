@@ -265,7 +265,6 @@ void controlTask(void *argument) {
             // chassis_lift_controller3.MotorMitCtrl({M_PI,0.0f,0.0f,0.0f,1.0f});
             /////////////////debug end///////////////////////
         }
-        bspCanBusOffService();
 
         chassis_lift_data_pub.Publish(chassis_lift_pub_cmd);
         chassis_cmd_pub.Publish(chassis_pub_cmd);
