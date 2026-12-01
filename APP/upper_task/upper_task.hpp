@@ -7,4 +7,4 @@
 #include "topics.hpp"
 #include "topic_pool.hpp"
 
-void VPTask(void *argument);
+void UpperTask(void *argument);

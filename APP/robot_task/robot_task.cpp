@@ -198,11 +198,11 @@ void osTaskInit(void) {
   uart3SendTaskHandle =
       osThreadNew(uart3SendTask, NULL, &Uart3SendTaskHandle_attributes);
 
-  const osThreadAttr_t VPTaskHandle_attributes = {
-      .name = "VP_TaskHandle",
+  const osThreadAttr_t UpperTaskHandle_attributes = {
+      .name = "UpperTaskHandle",
       .stack_size = 256 * 4,
       .priority = (osPriority_t)osPriorityNormal1,
   };
   VPTaskHandle =   
-      osThreadNew(VPTask, NULL, &VPTaskHandle_attributes);
+      osThreadNew(UpperTask, NULL, &UpperTaskHandle_attributes);
 }
