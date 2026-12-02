@@ -37,7 +37,7 @@ public:
         float suction_s = 0.0f;
         Suction suction = Suction::OFF;
     };
-
+    
     void setTarget(const Command& command)
     {
         lastcommand_ = command;
