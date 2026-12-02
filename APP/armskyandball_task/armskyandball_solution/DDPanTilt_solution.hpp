@@ -56,9 +56,14 @@ public:
             (Motor_current_speed_rad_s_[kDDPT_Left] + Motor_current_speed_rad_s_[kDDPT_Right]) * 0.5f,
             (Motor_current_speed_rad_s_[kDDPT_Left] - Motor_current_speed_rad_s_[kDDPT_Right]) / (2.0f * yaw_ratios_)
         };
+
+        float left_t = this->MotorControllers_[kDDPT_Left]->getMotorTorque() * this->motor_rad_per_output_[kDDPT_Left];
+        float right_t = this->MotorControllers_[kDDPT_Right]->getMotorTorque() * this->motor_rad_per_output_[kDDPT_Right];
+        
+        this->Axis_actual_torque_ = { left_t + right_t, (left_t - right_t) / (2.0f * yaw_ratios_) };
     }
 
-    void dispatchCommand() override
+    void dispatchCommand(ControlMode) override
     {
         switch (controlmode_) {
             case SPEEDPLAN:{
@@ -95,12 +100,12 @@ public:
         UpdateAxisData();
         this->AxisStall_update();
         if(this->AutoHome_solve()) return;
-        Limit_solve(Axis_pos);
+        Special_solve(Axis_pos);
         this->Axis_traget_pos_ = Axis_pos;
 
         this->optimizer_.Run(Axis_pos, this->Axis_actual_pos_, T);
 
-        this->dispatchCommand();
+        this->dispatchCommand(ControlMode::PosCtrl);
     }
 
     void setAxisSpeed(ControlFloatArray Axis_speed) override

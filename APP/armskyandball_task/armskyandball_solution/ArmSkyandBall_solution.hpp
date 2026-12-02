@@ -235,7 +235,7 @@ private:
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.720f, .EVP_meter = 0.3f, .Common_T_s = 3.0f, .suction_s = 2.0f, .suction = Suction::OFF},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.03f,}
     };
-    std::array<Command, 9> flip_skyblock_chain{
+    std::array<Command,10> flip_skyblock_chain{
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.730f,},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.725f, .EVP_meter = 0.3f, .EClaw_meter = 0.1f, .Claw_meter = 0.043f, .Common_T_s = 3.0f, .suction_s = 2.0f, .suction = Suction::ON},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.715f, .EVP_meter = 0.3f, .EClaw_meter = 0.1f, .Claw_meter = 0.043f, .Common_T_s = 3.0f, .suction_s = 2.0f, .suction = Suction::ON},
