@@ -62,7 +62,7 @@ TypedTopicSubscriber<pub_RM_Data> control_rm_sub("rm", 8);
 pub_RM_Data control_rm_cmd{};
 pub_RM_Data control_rm_last_cmd{};
 
-TypedTopicSubscriber<Chassis_data> position_data_sub("position_data",8);
+TypedTopicSubscriber<Chassis_data> ctrl_chassis_data_sub("chassis_data",8);
 Chassis_data Chassis_actual_data{};
 
 pub_chassis_cmd state_now_cmd{};
@@ -80,8 +80,8 @@ float HoldingUp_Tigger_distance{0.25f};
 float HoldingUp_position;
 
 //debug begin
-ControlOptimizer<1> chassis_omega_optimizer;
-PidParam track_omega{5.30f,0.3f,0.55f,MAX_VELOCITY_ANGULAR*0.75,0.5f*kDegToRad,Integral_Limit};
+// ControlOptimizer<1> chassis_omega_optimizer;
+// PidParam track_omega{5.30f,0.3f,0.55f,MAX_VELOCITY_ANGULAR*0.75,0.5f*kDegToRad,Integral_Limit};
 float chassis_yaw;
 LiftState state_tmp;
 
@@ -108,13 +108,13 @@ void controlInit() {
         return;
     }
 
-    if (!position_data_sub.IsValid()){
+    if (!ctrl_chassis_data_sub.IsValid()){
         return;
     }
 
-    chassis_omega_optimizer.init(Control_Improvement::SPEEDPLAN, 
-                                 {M_PI,M_PI,M_PI},
-                                 track_omega);
+    // chassis_omega_optimizer.init(Control_Improvement::SPEEDPLAN, 
+    //                              {M_PI,M_PI,M_PI},
+    //                              track_omega);
 
 }
 
@@ -157,7 +157,7 @@ void controlTask(void *argument) {
             chassis_yaw = imu_sub_msg.yaw_rad - imu_zero;
         }
 
-        if(position_data_sub.TryGet(&Chassis_actual_data))
+        if(ctrl_chassis_data_sub.TryGet(&Chassis_actual_data))
 
         {
             front_leg_judgement.Update();
@@ -165,28 +165,23 @@ void controlTask(void *argument) {
         }
 
         {
+            
             if(control_rm_cmd.swD == RM_2_POS_SW_State_t::UP){
-                chassis_raw_cmd.linear_x_ = JoyToVelocity(control_rm_cmd.joyLVert, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
-                chassis_raw_cmd.linear_y_ = -JoyToVelocity(control_rm_cmd.joyLHori, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
-                chassis_raw_cmd.omega_    = -JoyToVelocity(control_rm_cmd.joyRHori, kJoyDeadZoneRight, MAX_VELOCITY_ANGULAR);
+                chassis_pub_cmd.mode = ChassisMode::SpeedCtrl;
+                chassis_traget_cmd.vx = JoyToVelocity(control_rm_cmd.joyLVert, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
+                chassis_traget_cmd.vy = -JoyToVelocity(control_rm_cmd.joyLHori, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
+                chassis_traget_cmd.w    = -JoyToVelocity(control_rm_cmd.joyRHori, kJoyDeadZoneRight, MAX_VELOCITY_ANGULAR);
 
-                float rm_angle_rad = atan2(chassis_raw_cmd.linear_y_, chassis_raw_cmd.linear_x_);
-                float v_aim = sqrt(chassis_raw_cmd.linear_x_ * chassis_raw_cmd.linear_x_ + chassis_raw_cmd.linear_y_ * chassis_raw_cmd.linear_y_);
-                chassis_traget_cmd.linear_x_ = v_aim * cos(rm_angle_rad - chassis_yaw);
-                chassis_traget_cmd.linear_y_ = v_aim * sin(rm_angle_rad - chassis_yaw);
-                chassis_traget_cmd.omega_ = chassis_raw_cmd.omega_;    
             }else if(control_rm_cmd.swD == RM_2_POS_SW_State_t::DOWN){
-                chassis_traget_cmd.linear_x_ = JoyToVelocity(control_rm_cmd.joyLVert, kJoyDeadZoneLeft, MAX_VELOCITY_STAIR);
-                chassis_traget_cmd.linear_y_ = 0.0f;
-                chassis_omega_optimizer.Run({0.0f}, {chassis_yaw});
-                chassis_traget_cmd.omega_ = chassis_omega_optimizer.GetSpeedOutput()[0];
-
-                chassis_pub_cmd.omega_ = chassis_traget_cmd.omega_;
+                chassis_pub_cmd.mode = ChassisMode::LockAngle;
+                chassis_traget_cmd.vx = JoyToVelocity(control_rm_cmd.joyLVert, kJoyDeadZoneLeft, MAX_VELOCITY_STAIR);
+                chassis_traget_cmd.vy = 0.0f;
+                chassis_traget_cmd.yaw = 0.0f;
             }
 
-            if(fabsf(chassis_traget_cmd.linear_x_ - chassis_pub_cmd.linear_x_) > 0.0001f || fabsf(chassis_traget_cmd.linear_y_ - chassis_pub_cmd.linear_y_) > 0.0001f){
-                float error_x = chassis_traget_cmd.linear_x_ - chassis_pub_cmd.linear_x_;
-                float error_y = chassis_traget_cmd.linear_y_ - chassis_pub_cmd.linear_y_;
+            if(fabsf(chassis_traget_cmd.vx - chassis_pub_cmd.vx) > 0.0001f || fabsf(chassis_traget_cmd.vy - chassis_pub_cmd.vy) > 0.0001f){
+                float error_x = chassis_traget_cmd.vx - chassis_pub_cmd.vx;
+                float error_y = chassis_traget_cmd.vy - chassis_pub_cmd.vy;
                 float angle_rad = atan2(error_y, error_x);
                 float v_error = sqrtf(error_x*error_x + error_y*error_y);
 
@@ -194,22 +189,22 @@ void controlTask(void *argument) {
                 if(v_error >= chassis_linear_Acc*debug_dt)linear_add = chassis_linear_Acc*debug_dt;
                 else linear_add = v_error;
 
-                chassis_pub_cmd.linear_x_ += linear_add * cos(angle_rad);
-                chassis_pub_cmd.linear_y_ += linear_add * sin(angle_rad);
+                chassis_pub_cmd.vx += linear_add * cos(angle_rad);
+                chassis_pub_cmd.vy += linear_add * sin(angle_rad);
             }else {
-                chassis_pub_cmd.linear_x_ = chassis_traget_cmd.linear_x_;
-                chassis_pub_cmd.linear_y_ = chassis_traget_cmd.linear_y_;
+                chassis_pub_cmd.vx = chassis_traget_cmd.vx;
+                chassis_pub_cmd.vy = chassis_traget_cmd.vy;
             }
-            if(fabsf(chassis_traget_cmd.omega_ - chassis_pub_cmd.omega_) > 0.001f){
-                float error_omega = chassis_traget_cmd.omega_ - chassis_pub_cmd.omega_;
+            if(fabsf(chassis_traget_cmd.w - chassis_pub_cmd.w) > 0.001f){
+                float error_omega = chassis_traget_cmd.w - chassis_pub_cmd.w;
 
                 float omega_add;
                 if(fabsf(error_omega*debug_dt) >= chassis_omega_Acc)omega_add = sign(error_omega)*chassis_omega_Acc*debug_dt;
                 else omega_add = error_omega;
 
-                chassis_pub_cmd.omega_ += omega_add;
+                chassis_pub_cmd.w += omega_add;
             }else{
-                chassis_pub_cmd.omega_ = chassis_traget_cmd.omega_;
+                chassis_pub_cmd.w = chassis_traget_cmd.w;
             }
         }
 
@@ -220,7 +215,7 @@ void controlTask(void *argument) {
                 chassis_lift_pub_cmd.state_ = LiftState::Collapse;
                 chassis_lift_pub_cmd.T = 1.0f;
             }else{
-                chassis_lift_pub_cmd.speed_x_ = chassis_pub_cmd.linear_x_;
+                chassis_lift_pub_cmd.speed_x_ = chassis_pub_cmd.vx;
                 if(control_rm_last_cmd.swD == RM_2_POS_SW_State_t::UP){
                     chassis_lift_pub_cmd.state_ = LiftState::Crouh;
                         chassis_lift_pub_cmd.T = 0.5f;

@@ -20,7 +20,10 @@
 #include "bsp_dwt.h"
 #include "pid_controller.hpp"
 #include "topic_pool.hpp"
+#include "topics.hpp"
 #include "tool.hpp"
+
+#include "chassis_types.hpp"
 
 #include <Eigen/Dense>
 
@@ -30,25 +33,9 @@
 #include <cstdint>
 #include <math.h>
 
-struct Chassis_data{
-    float x;
-    float y;
-    float yaw;
-    float vx;
-    float vy;
-    float w;
-};
-
 template <std::size_t WheelCount>
 class OmniChassis {
 public:
-    // enum WheelIndex : size_t {
-    //     kLeftUp = 0,
-    //     kRightUp = 1,
-    //     kLeftDown = 2,
-    //     kRightDown = 3,
-    //     kWheelCount = 4,
-    // };
 
     struct Geometry {
         float wheel_diameter_m;
@@ -67,16 +54,12 @@ public:
 
     // 轮序固定为 [左上, 右上, 左下, 右下]
     OmniChassis(GeneralAxis<4,4> &OmniWheels,
-                float &yaw,
+                Chassis_data &chassis_data_in,
                 const std::array<Geometry,WheelCount> geometries)
         : OmniWheels_{OmniWheels},
-          yaw_(yaw),
+          chassis_data_in_(chassis_data_in),
           geometries_(geometries) {
     }
-
-    // void configureGeometry(const Geometry &geometry) { 
-    //     geometries_ = geometry;
-    // }
 
     void InitMatrix(){
         is_init = false;
@@ -101,8 +84,6 @@ public:
         Eigen::ColPivHouseholderQR<KinematicsMatrix> qr(kinematics_matrix_tmp);
         if (qr.rank() != 3)return;
 
-        // ForwardMatrix forward_matrix_tmp = qr.solve(Eigen::Matrix<float, 4, 4>::Identity());
-        
         kinematics_matrix_ = kinematics_matrix_tmp;
         forward_matrix_ = qr.solve(Eigen::Matrix<float, WheelCount, WheelCount>::Identity());
 
@@ -122,8 +103,8 @@ public:
 
         const BodyVector actual = forward_matrix_*Wheel_actual_speed_meter;
 
-        const float kCosYaw = cosf(yaw_);
-        const float kSinYaw = sinf(yaw_);
+        const float kCosYaw = cosf(chassis_data_in.yaw);
+        const float kSinYaw = sinf(chassis_data_in.yaw);
 
         chassis_data_tmp.vx =  actual(0)*kCosYaw - actual(1)*kSinYaw;
         chassis_data_tmp.vy =  actual(0)*kSinYaw + actual(1)*kCosYaw;
@@ -131,50 +112,48 @@ public:
 
         chassis_data_tmp.x  = chassis_data_in.x + chassis_data_tmp.vx*dt;
         chassis_data_tmp.y  = chassis_data_in.y + chassis_data_tmp.vy*dt;
-        chassis_data_tmp.yaw= yaw_;
+        chassis_data_tmp.yaw= chassis_data_in.yaw;
 
         return chassis_data_tmp;
     }
 
     // 运动学逆解：输入底盘速度命令，输出每个轮子的目标角速度(rad/s)
-    std::array<float, 4> inverseKinematics(
-        const pub_chassis_cmd &cmd) const {
+    std::array<float, 4> inverseKinematics(Chassis_data chassis_data_in,
+                                           const Velocity_data &cmd) const {
         BodyVector body_vector_tmp;
-        body_vector_tmp(0) = cmd.linear_x_;
-        body_vector_tmp(1) = cmd.linear_y_;
-        body_vector_tmp(2) = cmd.omega_;
-        // const float vx = cmd.linear_x_;
-        // const float vy = cmd.linear_y_;
-        // const float wz = cmd.omega_;
 
+        float rm_angle_rad = atan2(cmd.vy, cmd.vx);
+        float v_aim = sqrt(cmd.vx * cmd.vx + cmd.vy * cmd.vy);
+
+        const float kCos = cosf(rm_angle_rad - chassis_data_in.yaw);
+        const float kSin = sinf(rm_angle_rad - chassis_data_in.yaw);
+
+        body_vector_tmp(0) = v_aim * kCos;
+        body_vector_tmp(1) = v_aim * kSin;
+        body_vector_tmp(2) = cmd.w;
         WheelSpeed wheel_volatiles = kinematics_matrix_*body_vector_tmp;
 
         std::array<float,WheelCount> volatiles;
         for( std::size_t i = 0 ; i < WheelCount ; ++i){
             volatiles[i] = wheel_volatiles(i) / (0.5f * geometries_[i].wheel_diameter_m);
-            // const float Cos = cosf(geometries_[i].rolling_angle_rad);
-            // const float Sin = sinf(geometries_[i].rolling_angle_rad);
-
-            // volatiles[i] = (vx*Cos + vy*Sin + wz*(geometries_[i].x_m*Sin - geometries_[i].y_m*Cos))/geometries_[i].wheel_diameter_m;
-
         }
         return volatiles;
     }
 
     // 输入底盘速度命令，完成 解算→Axis速度设置
-    void run(const pub_chassis_cmd &cmd) {
+    void run(const Velocity_data &cmd) {
         if(!is_init) return ;
 
         dt = DWT_GetDeltaT(&DWT_CNT);
-        Wheel_traget_speed_rad = inverseKinematics(cmd);
+        Wheel_traget_speed_rad = inverseKinematics(chassis_data_in_,cmd);
         OmniWheels_.setAxisSpeed(Wheel_traget_speed_rad);
         Wheel_actual_speed_rad = OmniWheels_.getAxisSpeed();
 
         chassis_date_out_ = forwardKinematics(chassis_data_in_);
     }
 
-    Chassis_data getChassisData(){ return chassis_date_out_; }
-    void SendChassisData(Chassis_data chassis_data_in){ chassis_data_in_ = chassis_data_in; }
+    Chassis_data getPositionData(){ return chassis_date_out_; }
+    Chassis_data getChassisData(){ return chassis_data_in_; }
 
 private:
     using KinematicsMatrix = Eigen::Matrix<float, WheelCount, 3>;
@@ -183,7 +162,7 @@ private:
     using BodyVector       = Eigen::Matrix<float, 3, 1>;
 
     GeneralAxis<4,4>& OmniWheels_;
-    float &yaw_;
+    Chassis_data& chassis_data_in_;
     std::array<Geometry, WheelCount> geometries_{};
 
     bool is_init = false;
@@ -197,13 +176,64 @@ private:
     WheelSpeed Wheel_traget_speed_rad_matrix_;
     WheelSpeed Wheel_actual_speed_rad_matrix_;
 
-    Chassis_data chassis_data_in_{};
+    
     Chassis_data chassis_date_out_{};
 
     float dt;
     uint32_t DWT_CNT;
     
 };
+
+template <std::size_t WheelCount>
+class OmniChassisAxis : public AxisBase<3,3>{
+public:
+    explicit OmniChassisAxis(OmniChassis<WheelCount>& OmniChassis_solve) : OmniChassis_solve_(OmniChassis_solve) {
+        this->ConfigOptions({2}, {{true}});
+    }
+
+    void setAxisPos(ControlFloatArray target,
+                    std::optional<float> T = std::nullopt) override {
+        UpdateAxisData();
+        Special_solve(target);  // 限位、航向最短角度处理
+        Axis_traget_pos_ = target;
+        optimizer_.Run(target, Axis_actual_pos_, T);
+        dispatchCommand(ControlMode::PosCtrl);
+    }
+
+    void UpdateAxisData() override {
+        this->dt = DWT_GetDeltaT(&this->DWT_CNT);
+        chassis_data = OmniChassis_solve_.getChassisData();
+        this->Axis_actual_pos_ = {chassis_data.x,chassis_data.y,chassis_data.yaw};
+        this->Axis_actual_speed_ = {chassis_data.vx,chassis_data.vy,chassis_data.w};
+
+        this->Axis_actual_pos_optimizer_in_ = this->Axis_actual_pos_;
+        this->Axis_actual_speed_optimizer_in_ = this->Axis_actual_speed_;
+    }
+
+    void dispatchCommand(ControlMode ctrl_mode) override {
+        switch (ctrl_mode) {
+            case ControlMode::PosCtrl:{
+                OmniChassis_solve_.run({this->optimizer_.GetSpeedOutput()[0],this->optimizer_.GetSpeedOutput()[1],this->optimizer_.GetSpeedOutput()[2]});
+                break;
+            }
+            case ControlMode::SpeedCtrl:{
+                OmniChassis_solve_.run({this->Axis_traget_speed_[0],this->Axis_traget_speed_[1],this->Axis_traget_speed_[2]});
+                break;
+            }
+            case ControlMode::MitCtrl:{
+
+                break;
+            }
+            default: 
+                break;
+        }
+    };
+
+private:
+    Chassis_data chassis_data;
+    OmniChassis<WheelCount>& OmniChassis_solve_;
+};
+
 
 // class SwerveChassis4 {
 // public:

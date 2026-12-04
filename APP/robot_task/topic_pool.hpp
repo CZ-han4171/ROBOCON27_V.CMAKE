@@ -17,8 +17,10 @@
 #include "fdcan.h"
 #include "rm_pocket.hpp"
 #include "optional"
+#include "chassis_types.hpp"
 // #include "chassis_lift_solution.hpp"
 #include "usart.h"
+#include <cstddef>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -86,28 +88,23 @@ typedef struct {
   bool arm4310_motor;
 } pub_motor_status;
 
-// 发布底盘运动指令
 typedef struct {
-  float linear_x_;
-  float linear_y_;
-  float omega_;
+  ChassisMode mode;
+  float x;
+  float y;
+  float yaw;
+  float vx;
+  float vy;
+  float w;
 } pub_chassis_cmd;
 
-// 发布底盘抬升运动指令
+// // 发布底盘运动指令
 // typedef struct {
-//   float speed_x_{0};
-//   float height_front_{0};
-//   float height_hind_{0};
-// } pub_chassis_lift_cmd;
+//   float linear_x_;
+//   float linear_y_;
+//   float omega_;
+// } pub_chassis_cmd;
 
-enum LiftState : size_t{
-    Collapse = 0,
-    Crouh = 1,
-    HoldUp = 2,
-    FrontHold = 3,
-    HindHold = 4,
-    Running = 5
-};
 
 typedef struct {
   float speed_x_{0};

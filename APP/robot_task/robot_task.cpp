@@ -49,7 +49,7 @@ extern osThreadId_t FsmTaskHandle;
 extern osThreadId_t usbcdcProcessTaskHandle;
 extern osThreadId_t usbcdcSendTaskHandle;
 extern osThreadId_t DebugSerialTaskHandle;
-extern osThreadId_t VPTaskHandle;
+extern osThreadId_t UpperTaskHandle;
 
 void osTaskInit(void) {
   const osThreadAttr_t CAN1_SendTaskHandle_attributes = {
@@ -198,11 +198,11 @@ void osTaskInit(void) {
   uart3SendTaskHandle =
       osThreadNew(uart3SendTask, NULL, &Uart3SendTaskHandle_attributes);
 
-  const osThreadAttr_t VPTaskHandle_attributes = {
-      .name = "VP_TaskHandle",
+  const osThreadAttr_t UpperTaskHandle_attributes = {
+      .name = "UpperTaskHandle",
       .stack_size = 256 * 4,
       .priority = (osPriority_t)osPriorityNormal1,
   };
-  VPTaskHandle =   
-      osThreadNew(VPTask, NULL, &VPTaskHandle_attributes);
+  UpperTaskHandle =   
+      osThreadNew(UpperTask, NULL, &UpperTaskHandle_attributes);
 }

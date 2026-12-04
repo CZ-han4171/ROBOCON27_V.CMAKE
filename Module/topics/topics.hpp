@@ -37,7 +37,7 @@
 
 // 某个topics上能挂载订阅者的最大数目
 #ifndef TOPICS_MAX_SUBS_PER_TOPIC
-#define TOPICS_MAX_SUBS_PER_TOPIC 2U
+#define TOPICS_MAX_SUBS_PER_TOPIC 3U
 #endif
 
 typedef struct publish_data_t {
