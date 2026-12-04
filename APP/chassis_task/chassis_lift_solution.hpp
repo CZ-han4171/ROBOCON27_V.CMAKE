@@ -25,6 +25,8 @@
 #include "topic_pool.hpp"
 #include "tool.hpp"
 
+#include "chassis_types.hpp"
+
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -47,19 +49,19 @@ public:
 
     ChassisLift( GeneralAxis<2,4> &Lift_legs , 
                  GeneralAxis<1,2> &Lift_Drive,
-                 float &yaw,
+                 Chassis_data& chassis_data_in,
                  const Geometry &geometry = Geometry())
                 :Lift_Legs_{Lift_legs},
                  Lift_Drive_{Lift_Drive},
-                 yaw_{yaw},
+                 chassis_data_in_{chassis_data_in},
                  geometry_{geometry}{
     }
 
     Chassis_data forwardKinematics(Chassis_data chassis_data_in) const {
         Chassis_data chassis_data_tmp{};
 
-        const float kCosYaw = cosf(yaw_);
-        const float kSinYaw = sinf(yaw_);
+        const float kCosYaw = cosf(chassis_data_in.yaw);
+        const float kSinYaw = sinf(chassis_data_in.yaw);
 
         const float rad_s_to_mps = geometry_.wheel_diameter_m / 2.0f;
         const float vx_body = drive_actual_speed_m_s*rad_s_to_mps;
@@ -72,7 +74,7 @@ public:
 
         chassis_data_tmp.x  = chassis_data_in.x + chassis_data_tmp.vx*dt;
         chassis_data_tmp.y  = chassis_data_in.y + chassis_data_tmp.vy*dt;
-        chassis_data_tmp.yaw= yaw_;
+        chassis_data_tmp.yaw= chassis_data_in.yaw;
 
         return chassis_data_tmp;
     }
@@ -104,17 +106,16 @@ public:
     LiftState getLiftState(){ return lift_actual_state_; }
     LiftState getAimLiftState(){ return lift_traget_state_; }
 
-    Chassis_data getChassisData(){ return chassis_data_out_; }
-    void SendChassisData(Chassis_data chassis_data_in){ chassis_data_in_ = chassis_data_in; }
-    
+    Chassis_data getPositionData(){ return chassis_data_out_; }
+    Chassis_data getChassisData(){ return chassis_data_in_; }
 
 private:
     GeneralAxis<2,4>& Lift_Legs_;
     GeneralAxis<1,2>& Lift_Drive_;
-    float& yaw_;
+    Chassis_data& chassis_data_in_;
     Geometry geometry_{};
 
-    Chassis_data chassis_data_in_{};
+    
     Chassis_data chassis_data_out_{};
     
     float front_leg_traget_height_m = 0.0f;

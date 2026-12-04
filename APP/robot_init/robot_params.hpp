@@ -25,4 +25,9 @@
 #define chassis_lift_limit_min -0.02f
 #define chassis_lift_limit_max 0.3f
 
+#define MAX_VELOCITY_LINEAR 1.5f // 最大速度，单位m/s，根据实际情况调整
+#define MAX_VELOCITY_ANGULAR 3.14f // 最大速度，单位rad/s，根据实际情况调整
+
+#define MAX_VELOCITY_STAIR 0.65f // 最大速度，单位m/s，根据实际情况调整
+
 
