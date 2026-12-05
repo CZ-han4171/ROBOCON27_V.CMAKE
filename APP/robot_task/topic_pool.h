@@ -20,15 +20,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#pragma pack(1)
-
 typedef struct {
   UART_HandleTypeDef *huart; // 串口句柄
   uint16_t len;              // 数据长度
   void *data_addr; // 数据地址，使用时把地址赋值给这个指针，数值强转为uint8_t
 } UART_TxMsg;
 
-typedef enum {
+#pragma pack(push, 1)
+
+typedef enum : int8_t {
     Left = -1,
     right = 1,
 }FieldSide_t;
@@ -85,10 +85,10 @@ typedef struct{
 } speed_plan;
 
 typedef struct {
-    float_t Acc_linear;
-    float_t Dec_linear;
-    float_t v_Max;
-    float_t w_Max;
+    double Acc_linear;
+    double Dec_linear;
+    double v_Max;
+    double w_Max;
 } speed_data;
 
 typedef struct {
@@ -140,4 +140,16 @@ typedef struct {
   float common_T_s = 1.0f;
 } pub_VP_cmd;
 
-#pragma pack()
+/*UART准备的结构体请放在这里*/
+
+struct VisionToArmSkyandBall 
+{
+  static constexpr uint8_t id = 0x01;
+  uint8_t length;
+  float yaw;
+  bool isdetectedSkyBlock;
+};
+
+
+
+#pragma pack(pop)

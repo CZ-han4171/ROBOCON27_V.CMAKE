@@ -49,6 +49,7 @@
 
 #include "robot_devices.hpp"
 #include "spi_can_config.hpp"
+#include "uart_statemachine.hpp"
 
 osThreadId_t CAN1_Send_TaskHandle;
 osThreadId_t CAN2_Send_TaskHandle;
@@ -71,6 +72,8 @@ extern FDCAN_HandleTypeDef hfdcan3;
 CanBus fdcan1_bus(hfdcan1);
 CanBus fdcan2_bus(hfdcan2);
 CanBus fdcan3_bus(hfdcan3);
+
+
 
 // can设备
 
@@ -202,6 +205,57 @@ pub_motor_status motor_status_data{};
 // usb
 osSemaphoreId_t usbcdc_rx_semphore = NULL;
 ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
+
+// namespace {
+// constexpr uint8_t kExampleId = 0xA0;
+// constexpr uint8_t kExamplePayloadLength = kUART_DataMaxLength;
+// constexpr uint32_t kExampleTxDelayTicks = 2;
+// UartStateMachine uart3Tx(uart3_port);
+// UartStateMachine uart5Rx(uart5_port);
+
+// // 在调试器中观察已发送、已接收和错误计数。
+// volatile HAL_StatusTypeDef exampleTxStatus = HAL_OK;
+// volatile uint8_t exampleRxSequence = 0;
+// volatile uint32_t exampleTxOkCount = 0;
+// volatile uint32_t exampleTxErrorCount = 0;
+// volatile uint32_t exampleRxCount = 0;
+// volatile uint32_t exampleRxGapCount = 0;
+// volatile uint32_t exampleRxDuplicateCount = 0;
+// volatile uint32_t exampleRxPayloadErrorCount = 0;
+// volatile UartStateMachine::ErrorCounter exampleRxErrors{};
+
+// uint8_t examplePayloadByte(uint8_t index) {
+//   return (index == 1 || index == kExamplePayloadLength - 1) ? 0 : index;
+// }
+
+// void countExampleRxFrame(uint8_t id, const uint8_t* data, uint8_t length) {
+//   if (id != kExampleId) {
+//     return;
+//   }
+//   if (length != kExamplePayloadLength) {
+//     exampleRxPayloadErrorCount = exampleRxPayloadErrorCount + 1;
+//     return;
+//   }
+//   for (uint8_t i = 1; i < length; ++i) {
+//     if (data[i] != examplePayloadByte(i)) {
+//       exampleRxPayloadErrorCount = exampleRxPayloadErrorCount + 1;
+//       return;
+//     }
+//   }
+
+//   const uint8_t sequence = data[0];
+//   if (exampleRxCount != 0) {
+//     const uint8_t step = static_cast<uint8_t>(sequence - exampleRxSequence);
+//     if (step == 0) {
+//       exampleRxDuplicateCount = exampleRxDuplicateCount + 1;
+//     } else {
+//       exampleRxGapCount = exampleRxGapCount + step - 1;
+//     }
+//   }
+//   exampleRxSequence = sequence;
+//   exampleRxCount = exampleRxCount + 1;
+// }
+// }
 
 uint8_t comServiceInit() {
   // can外设初始化
@@ -455,8 +509,25 @@ void uart3RxProcessTask(void *argument) {
 //航模回传
 void uart3SendTask(void *argument) {
   (void)argument;
+
+  // UartStateMachine::UART_DataFrame frame{};
+  // frame.id = kExampleId;
+  // frame.length = kExamplePayloadLength;
+  // for (uint8_t i = 1; i < frame.length; ++i) {
+  //   frame.data[i] = examplePayloadByte(i);
+  // }
+
   for(;;)
   {
+    // const HAL_StatusTypeDef status = uart3Tx.processTxData(frame);
+    // exampleTxStatus = status;
+    // if (status == HAL_OK) {
+    //   exampleTxOkCount = exampleTxOkCount + 1;
+    // } else {
+    //   exampleTxErrorCount = exampleTxErrorCount + 1;
+    // }
+    // ++frame.data[0];
+    // osDelay(kExampleTxDelayTicks);
     osDelay(osWaitForever);
   }
 }
@@ -466,6 +537,17 @@ void uart5RxProcessTask(void *argument) {
   (void)argument;
   for(;;)
   {
+    // if (osSemaphoreAcquire(uart5_rx_semphore, osWaitForever) != osOK) {
+    //   osDelay(1);
+    //   continue;
+    // }
+
+    // uart5Rx.processRxData(countExampleRxFrame);
+    // const auto errors = uart5Rx.getErrorCounters();
+    // exampleRxErrors.headsign_error_count = errors.headsign_error_count;
+    // exampleRxErrors.length_error_count = errors.length_error_count;
+    // exampleRxErrors.crc_error_count = errors.crc_error_count;
+    // exampleRxErrors.tailsign_error_count = errors.tailsign_error_count;
     osDelay(osWaitForever);
   }
 }

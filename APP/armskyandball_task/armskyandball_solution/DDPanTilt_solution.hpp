@@ -1,3 +1,10 @@
+/**
+ * @file DDPanTilt_solution.hpp
+ * @author ShangZengDeShouWangZhe
+ * @brief DDPT 解算方案，差速云台控制
+ * @version 0.1
+ * 
+ */
 #pragma once
 
 #include "Axis.hpp"
@@ -46,7 +53,6 @@ public:
             this->Axis_actual_speed_optimizer_in_[i] = Motor_current_speed_rad_s_[i];
         }
          
-        // [0] = pitch，[1] = yaw
         this->Axis_actual_pos_ = {
             (Motor_current_pos_rad_[kDDPT_Left] + Motor_current_pos_rad_[kDDPT_Right]) * 0.5f,
             (Motor_current_pos_rad_[kDDPT_Left] - Motor_current_pos_rad_[kDDPT_Right]) / (2.0f * yaw_ratios_)

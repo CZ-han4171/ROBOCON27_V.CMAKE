@@ -19,10 +19,10 @@ class Arm_SkyandBall
 public:
     Arm_SkyandBall(DD_PanTilt& DD_pantilt,GeneralAxis<1,2> &DL,GeneralAxis<4,5>& arm_skyandballs_axes)
     : DD_pantilt_(DD_pantilt), DL_(DL), arm_skyandballs_axes_(arm_skyandballs_axes) {}
-    enum class ActionSign {NONE, GRAB_SKYBLOCK, GRAB_BALL, FLIP_SKYBLOCK};
-    enum Axis_Index : size_t {kEVP = 0, kEClaw = 1, kML = 2, kClaw = 3, kAxisCount = 4};
-    enum class State {IDLE, RUNNING, FINISHED, TIMEOUT};
-    enum class Suction {ON, OFF};
+    enum class ActionSign : uint8_t {NONE, GRAB_SKYBLOCK, GRAB_BALL, FLIP_SKYBLOCK};
+    enum Axis_Index : uint8_t {kEVP = 0, kEClaw = 1, kML = 2, kClaw = 3, kAxisCount = 4};
+    enum class State : uint8_t {IDLE, RUNNING, FINISHED, TIMEOUT};
+    enum class Suction : uint8_t {ON, OFF};
     struct Command
     {
         float pitch_rad;
