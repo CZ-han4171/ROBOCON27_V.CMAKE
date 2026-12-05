@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file com_config.cpp
  * @author Keten (2863861004@qq.com) lxlx
  * @brief 全局通信配置，包含can设备、串口设备、协议解析等
@@ -50,6 +50,8 @@
 #include <stdio.h>
 
 #include "robot_devices.hpp"
+
+#include "uart_statemachine.hpp"
 
 osThreadId_t CAN1_Send_TaskHandle;
 osThreadId_t CAN2_Send_TaskHandle;
