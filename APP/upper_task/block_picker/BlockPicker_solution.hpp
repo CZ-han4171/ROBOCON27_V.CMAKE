@@ -25,12 +25,11 @@ public:
         First = 0,
         Second = 1
     };
-    enum LinearIndex
+    enum ExtendIndex
     {
-        kLift = 0,
-        kExtend1 = 1,
-        kExtend2 = 2,
-        kLinearCount = 3
+        kExtend1 = 0,
+        kExtend2 = 1,
+        kExtendCount = 2
     };
     enum RotaryIndex
     {
@@ -52,27 +51,20 @@ public:
               extend_stroke_mm(extend_stroke), lift_stroke_mm(lift_stroke) {}
     };
 
-   BlockPicker(GeneralAxis<3, 3> &lin, GeneralAxis<2, 2> &rot,
+   BlockPicker(GeneralAxis<1,1> &lift, GeneralAxis<2,2> &ext, GeneralAxis<2,2> &rot,
             const Geometry &geometry = Geometry())
-    : lin_(lin), rot_(rot), geometry_(geometry) {}
+    : lift_(lift), ext_(ext), rot_(rot), geometry_(geometry) {}
 
     void setLiftSpeed(float m_s)
     {
-        lin_speed_cmd_[kLift] = m_s;
-        lin_.setAxisSpeed(lin_speed_cmd_);
+        lift_speed_cmd_ = m_s;
+        lift_.setAxisSpeed({lift_speed_cmd_});
     }
 
     void setExtendSpeed(Cup cup, float m_s)
     {
-        if (cup == Cup::First)
-        {
-            lin_speed_cmd_[kExtend1] = m_s;
-        }
-        else
-        {
-            lin_speed_cmd_[kExtend2] = m_s;
-        }
-        lin_.setAxisSpeed(lin_speed_cmd_);
+        ext_speed_cmd_[(cup == Cup::First) ? kExtend1 : kExtend2] = m_s;
+        ext_.setAxisSpeed(ext_speed_cmd_);
     }
 
     void setAlignSpeed(Cup cup, float rad_s)
@@ -90,21 +82,14 @@ public:
 
     void setLiftPos(float m)
     {
-       lin_pos_cmd_[kLift] = m;
-        lin_.setAxisPos(lin_pos_cmd_);
+        lift_pos_cmd_ = m;
+        lift_.setAxisPos({lift_pos_cmd_});
     }
     
     void setExtendPos(Cup cup, float m)
     {
-        if (cup == Cup::First)
-        {
-            lin_pos_cmd_[kExtend1] = m;
-        }
-        else
-        {
-            lin_pos_cmd_[kExtend2] = m;
-        }
-        lin_.setAxisPos(lin_pos_cmd_);
+        ext_pos_cmd_[(cup == Cup::First) ? kExtend1 : kExtend2] = m;
+        ext_.setAxisPos(ext_pos_cmd_);
     }
 
     void setAlignPos(Cup cup, float rad)
@@ -122,12 +107,13 @@ public:
 
     void stop()
     {
-        lin_speed_cmd_[kLift] = 0.0f;
-        lin_speed_cmd_[kExtend1] = 0.0f;
-        lin_speed_cmd_[kExtend2] = 0.0f;
+        lift_speed_cmd_ = 0.0f;
+        ext_speed_cmd_[kExtend1] = 0.0f;
+        ext_speed_cmd_[kExtend2] = 0.0f;
         rot_speed_cmd_[kAlign1] = 0.0f;
         rot_speed_cmd_[kAlign2] = 0.0f;
-        lin_.setAxisSpeed(lin_speed_cmd_);
+        lift_.setAxisSpeed({lift_speed_cmd_});
+        ext_.setAxisSpeed(ext_speed_cmd_);
         rot_.setAxisSpeed(rot_speed_cmd_);
     }
 
@@ -138,60 +124,89 @@ public:
 
     struct StepDef {
         float  lift_m;
-        float  extend_m;
+        float  extend1_m;
+        float  extend2_m;
         float  align_rad;
         bool   align_from_cmd;
         int8_t pump1;         // 0=不动 1=开 2=关  
         int8_t pump2;         // 0=不动 1=开 2=关  
         bool   wait_motion;
         uint16_t tmo;
+        bool   extend_from_cmd;
     };
 
     static constexpr float kNoMove = 1.0e9f;
+    static constexpr float kExtendPreset[2] = { 0.001f, 0.199f };  // m
+    static constexpr float kAlignPreset[3]  = { 0.0f,  1.57f, -1.57f  };  // rad
+    static constexpr float kLiftPreset[2]   = { 0.0f,  -0.030f };  // m
     
-     static constexpr StepDef kPickExtendTable[] = {
-      //   lift      extend     align      fromCmd pump1 pump2 wait  tmo
-        {  kNoMove,  kNoMove,  0.0f,      false,   0,     0,  true,  3000 }, // 1 回中点
-        { /*-0.030f*/kNoMove,   kNoMove,  kNoMove,   false,  0,     0,  true,  1000 }, // 2 升降到吸取位
-        {  kNoMove,  0.199f,  kNoMove,    true,   0,     0,  true,  5000 }, // 3 伸出+转取块角
-        {  kNoMove,  kNoMove,  kNoMove,   false,  1,     1,  false,  300 }, // 4 开泵
+    static constexpr StepDef kPickExtendTable[] = {
+      //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
+        {  kNoMove,  kNoMove,    kNoMove,    0.0f,      false,   0,     0,  true,  3000, false}, // 1 回中点
+        { -0.030f,   kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  2500 , false}, // 2 升降到吸取位
+        {  kNoMove,  kNoMove,    kNoMove,    kNoMove,    true,   0,     0,  true,  5000, true}, // 3 伸出+转取块角
+        {  kNoMove,  kNoMove,    kNoMove,    kNoMove,   false,  1,     1,  false,  300 , false}, // 4 开泵
         
     };
 
      static constexpr StepDef kPickBackTable[] = {
-      //   lift      extend     align      fromCmd pump1 pump2 wait  tmo
-        {  /*0.0f*/kNoMove,     kNoMove,  kNoMove,   false,  0,     0,  true,  1000 }, // 1 升到最高
-        {  kNoMove,  0.001f,     0.0f,   false,  0,     0,  true,  5000 }, // 2 回中点 缩回
+      //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
+        {  0.0f,     kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  2500 , false}, // 1 升到最高
+        {  kNoMove,  0.001f,     0.001f,         0.0f,   false,  0,     0,  true,  5000 , false}, // 2 回中点 缩回
     };
 
     static constexpr StepDef kPlaceExtendTable[] = {
-      //   lift      extend     align     fromCmd pump1 pump2 wait  tmo
-        {  kNoMove,  0.199f,  kNoMove,    true,   0,     0,  true,  5000 }, // 1 伸出+转取块角
+      //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
+        {  kNoMove,  kNoMove,    kNoMove,     kNoMove,    true,   0,     0,  true,  5000, true}, // 1 伸出+转取块角
     };
 
      static constexpr StepDef kPlaceBackTable[] = {
-      //   lift      extend     align     fromCmd pump1 pump2 wait  tmo
-        { /*-0.030f*/kNoMove,   kNoMove,  kNoMove,   false,  0,     0,  true,  4000 }, // 1 升降到吸取位
-        {  kNoMove,  kNoMove,  kNoMove,   false,  2,     2,  false,  300 }, // 2 关泵
-        {  /*0.0f*/kNoMove,     kNoMove,  kNoMove,   false,  0,     0,  true,  1000 }, // 3 升到最高
-        {  kNoMove,  0.001f,      0.0f,   false,  0,     0,  true,  5000 }, // 4 缩回
+      //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
+        { -0.030f,   kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  4000, false}, // 1 升降到吸取位
+        {  kNoMove,  kNoMove,    kNoMove,    kNoMove,   false,  2,     2,  false,  300 , false}, // 2 关泵
+        {  0.0f,     kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  2500 , false}, // 3 升到最高
+        {  kNoMove,  0.001f,     0.001f,        0.0f,   false,  0,     0,  true,  5000 , false}, // 4 缩回
     };
 
     struct PickCmd
     {
         float pick_angle_rad = 0.0f;
+        float extend1_m      = 0.0f;  
+        float extend2_m      = 0.0f; 
     };
 
     void ConfigPump(std::function<void(Cup, bool)> f) { pump_ctl_ = f; }
-
+    void setManualTarget(uint8_t id, uint8_t cmd)
+    {
+        if (id == last_id_ && cmd == last_cmd_)
+            return;
+        if(id == 0)
+        {
+          ext_pos_cmd_ = kExtendPreset[cmd];
+        }
+        else if (id == 1)
+        {
+          ext_pos_cmd_ 
+        }
+        else if (id == 2)
+        {
+            BlockPickerCmd::Start(BlockPicker::Action::kPlaceExtend, 1.57f, 0.199f, 0.140f);
+        }
+        
+        last_id_ = id;
+        last_cmd_ = cmd;
+       
+       
+    }
     void start(Action action, const PickCmd &cmd)
     {
-        action_  = action;
-        cmd_     = cmd;
+        action_ = action;
+        cmd_ = cmd;
         step_idx_ = 0;
         step_ms_  = 0;
-        step_     = Step::kRunning;     
-        lin_pos_cmd_ = lin_.getAxisPos();
+        step_     = Step::kRunning;    
+        lift_pos_cmd_ = lift_.getAxisPos()[0]; 
+        ext_pos_cmd_ = ext_.getAxisPos();
         rot_pos_cmd_ = rot_.getAxisPos();
         hold_done_ = false;
     }
@@ -202,11 +217,13 @@ public:
         {
             if (!hold_done_)
             {
-                lin_pos_cmd_ = lin_.getAxisPos();
-                rot_pos_cmd_ = rot_.getAxisPos();
+                lift_pos_cmd_ = lift_.getAxisPos()[0];
+                ext_pos_cmd_  = ext_.getAxisPos();
+                rot_pos_cmd_  = rot_.getAxisPos();
                 hold_done_ = true;
             }
-            lin_.setAxisPos(lin_pos_cmd_);
+            lift_.setAxisPos({lift_pos_cmd_});
+            ext_.setAxisPos(ext_pos_cmd_);            
             rot_.setAxisPos(rot_pos_cmd_);
             return;
         }
@@ -217,11 +234,13 @@ public:
         {
             if (!hold_done_)
             {
-                lin_pos_cmd_ = lin_.getAxisPos();
-                rot_pos_cmd_ = rot_.getAxisPos();
+                lift_pos_cmd_ = lift_.getAxisPos()[0];
+                ext_pos_cmd_  = ext_.getAxisPos();
+                rot_pos_cmd_  = rot_.getAxisPos();
                 hold_done_ = true;
             }
-            lin_.setAxisPos(lin_pos_cmd_);
+            lift_.setAxisPos({lift_pos_cmd_});
+            ext_.setAxisPos(ext_pos_cmd_);
             rot_.setAxisPos(rot_pos_cmd_);
             return;
         }
@@ -230,33 +249,43 @@ public:
         if (step_ms_ == 0)
         {
             if (d.lift_m < kNoMove * 0.5f)
-                lin_pos_cmd_[kLift] = d.lift_m;
-            if (d.extend_m < kNoMove * 0.5f)
-            {
-                lin_pos_cmd_[kExtend1] = d.extend_m;
-                lin_pos_cmd_[kExtend2] = d.extend_m;
-            }
+                lift_pos_cmd_ = d.lift_m;
+            
             if (d.align_from_cmd)
             {
                 rot_pos_cmd_[kAlign1] = cmd_.pick_angle_rad;
                 rot_pos_cmd_[kAlign2] = cmd_.pick_angle_rad;
             }
+
             else if (d.align_rad < kNoMove * 0.5f)
             {
                 rot_pos_cmd_[kAlign1] = d.align_rad;
                 rot_pos_cmd_[kAlign2] = d.align_rad;
+            }
+            if (d.extend_from_cmd)
+            {
+                ext_pos_cmd_[kExtend1] = cmd_.extend1_m;
+                ext_pos_cmd_[kExtend2] = cmd_.extend2_m;
+            }
+            else
+            {
+                if (d.extend1_m < kNoMove * 0.5f)
+                    ext_pos_cmd_[kExtend1] = d.extend1_m;
+                if (d.extend2_m < kNoMove * 0.5f)
+                    ext_pos_cmd_[kExtend2] = d.extend2_m;
             }
             if (d.pump1 == 1 && pump_ctl_) pump_ctl_(Cup::First,  true);
             if (d.pump1 == 2 && pump_ctl_) pump_ctl_(Cup::First,  false);
             if (d.pump2 == 1 && pump_ctl_) pump_ctl_(Cup::Second, true);
             if (d.pump2 == 2 && pump_ctl_) pump_ctl_(Cup::Second, false);
         }
-        lin_.setAxisPos(lin_pos_cmd_);
+        lift_.setAxisPos({lift_pos_cmd_});
+        ext_.setAxisPos(ext_pos_cmd_);
         rot_.setAxisPos(rot_pos_cmd_);
 
         if (d.wait_motion)
         {
-            if (lin_.getAxisfinish() && rot_.getAxisfinish())
+             if (lift_.getAxisfinish() && ext_.getAxisfinish() && rot_.getAxisfinish())
             {
                 advance();
                 return;
@@ -338,18 +367,23 @@ public:
     }
 
 private:
-   GeneralAxis<3, 3> &lin_;
+    GeneralAxis<1, 1> &lift_;
+    GeneralAxis<2, 2> &ext_;
     GeneralAxis<2, 2> &rot_;
     Geometry geometry_;
     bool hold_done_ = false;
-    std::array<float, kLinearCount> lin_speed_cmd_{};
-    std::array<float, kLinearCount> lin_pos_cmd_{};
-    std::array<float, kRotaryCount> rot_speed_cmd_{};
-    std::array<float, kRotaryCount> rot_pos_cmd_{};
+    uint8_t last_id_  = 0xFF;
+    uint8_t last_cmd_ = 0xFF;
+    float lift_pos_cmd_ = 0.0f;
+    std::array<float, 2> ext_pos_cmd_{}; 
+    float lift_speed_cmd_ = 0.0f;
+    std::array<float, 2> ext_speed_cmd_{};
+    std::array<float, 2> rot_pos_cmd_{};
+    std::array<float, 2> rot_speed_cmd_{};
     Step step_ = Step::kIdle;
     PickCmd cmd_{};
     uint16_t step_ms_ = 0;
     std::function<void(Cup, bool)> pump_ctl_;
-    Action action_ = Action::kPickExtend;     
-    std::size_t step_idx_ = 0;       
+    Action action_ = Action::kPickExtend;
+    std::size_t step_idx_ = 0;
 };

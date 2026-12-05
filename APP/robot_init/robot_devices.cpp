@@ -42,6 +42,11 @@ DJIMotorController blockpicker_extend_controller1(blockpicker_extend_motor1);
 DJIMotorController blockpicker_extend_controller2(blockpicker_extend_motor2);
 DJIMotorController blockpicker_align_controller1(blockpicker_align_motor1);
 DJIMotorController blockpicker_align_controller2(blockpicker_align_motor2);
-GeneralAxis<3, 3> blockpicker_meter_axis({{{&blockpicker_lift_controller}, {&blockpicker_extend_controller1}, {&blockpicker_extend_controller2}}},
-                              {2.0f * M_PI / (0.1546f), 2.0f * M_PI / (0.1120f), 2.0f * M_PI / (0.1120f)}); 
-GeneralAxis<2,2> blockpicker_rad_axis({{{&blockpicker_align_controller1}, {&blockpicker_align_controller2}}}, {-1.0f, -1.0f});
+GeneralAxis<1, 1> blockpicker_lift_axis({{{&blockpicker_lift_controller}}},
+                                        {-2.0f * M_PI / (0.1546f)});
+
+GeneralAxis<2, 2> blockpicker_extend_axis({{{&blockpicker_extend_controller1},
+                                            {&blockpicker_extend_controller2}}},
+                                          {2.0f * M_PI / (0.1120f),
+                                           2.0f * M_PI / (0.1120f)});
+GeneralAxis<2, 2> blockpicker_rad_axis({{{&blockpicker_align_controller1}, {&blockpicker_align_controller2}}}, {-1.0f, -1.0f});

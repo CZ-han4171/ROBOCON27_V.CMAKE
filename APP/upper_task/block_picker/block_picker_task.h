@@ -17,7 +17,7 @@
 #include "task.h"
 #include "BlockPicker_solution.hpp" 
 namespace BlockPickerCmd {
-    void    Start(BlockPicker::Action a, float angle_rad);
+void Start(BlockPicker::Action a, float angle_rad, float ext1_m, float ext2_m);
     bool    Done();
     bool    Fault();
     uint8_t Step();
