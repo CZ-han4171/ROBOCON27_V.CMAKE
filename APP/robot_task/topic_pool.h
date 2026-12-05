@@ -150,6 +150,4 @@ struct VisionToArmSkyandBall
   bool isdetectedSkyBlock;
 };
 
-
-
 #pragma pack(pop)

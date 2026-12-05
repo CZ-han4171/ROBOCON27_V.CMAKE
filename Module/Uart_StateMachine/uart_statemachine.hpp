@@ -6,7 +6,7 @@
 #include "UartPort.hpp"
 
 static constexpr size_t kUART_DataFrameBufferSize = 10; //缓存区的有效无重数据帧数量
-static constexpr size_t kUART_DataMaxLength = 64;   //数据帧中数据的最大长度
+static constexpr size_t kUART_DataMaxLength = 64;       //数据帧中数据的最大长度
 
 class UartStateMachine {
 public:
@@ -68,35 +68,38 @@ public:
         ConfigCRCParam(param_.crc_kind);
     }
 
-    // template <typename T>
-    // HAL_StatusTypeDef sendStruct(const T& msg)
-    // {
-    //     static_assert(std::is_trivially_copyable<T>::value,
-    //                 "Message must be trivially copyable");
-    //     static_assert(sizeof(T) <= kUART_DataMaxLength, "Payload too large");
+    template <typename T>
+    HAL_StatusTypeDef sendStruct(const T& msg)
+    {   
+        UART_DataFrame frame{};
+        if(std::is_trivially_copyable<T>::value && sizeof(T) <= kUART_DataMaxLength)
+        {
+            frame.id = T::id;
+            frame.length = static_cast<uint8_t>(sizeof(T));
+            std::memcpy(frame.data, &msg, sizeof(T));
+        }
+        else
+        {
+            return HAL_ERROR;
+        }
+        return processTxData(frame);
+    }
 
-    //     UART_DataFrame frame{};
-    //     frame.id = T::id;
-    //     frame.length = static_cast<uint8_t>(sizeof(T));
-    //     std::memcpy(frame.data, &msg, sizeof(T));
-    //     return processTxData(frame);
-    // }
-
-    // template <typename T>
-    // bool readStruct(T& msg) const
-    // {
-    //     static_assert(std::is_trivially_copyable<T>::value,
-    //                 "Message must be trivially copyable");
-    //     static_assert(sizeof(T) <= kUART_DataMaxLength, "Payload too large");
-
-    //     UART_DataFrame frame{};
-    //     if (!getDataFrameBuffer(frame, T::id) || frame.length != sizeof(T)) {
-    //         return false;
-    //     }
-
-    //     std::memcpy(&msg, frame.data, sizeof(T));
-    //     return true;
-    // }
+    template <typename T>
+    bool readStruct(T& msg) const
+    {
+        UART_DataFrame frame{};
+        if(std::is_trivially_copyable<T>::value && sizeof(T) <= kUART_DataMaxLength 
+            && getDataFrameBuffer(frame, T::id) && frame.length == sizeof(T))
+        {
+            std::memcpy(&msg, frame.data, sizeof(T));
+            return true;
+        }
+        else
+        {
+            return false;
+        }
+    }
 
     HAL_StatusTypeDef processTxData(const UART_DataFrame &input_uart_dataframe)
     {
