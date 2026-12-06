@@ -39,6 +39,9 @@ volatile uint8_t g_fin_lin = 0;
 volatile uint8_t g_fin_rot = 0;
 volatile float g_extend1_m = 0.0f;
 volatile float g_extend2_m = 0.0f;
+volatile uint8_t g_manual_id  = 0xFF;   
+volatile uint8_t g_manual_cmd = 0;
+
 
 volatile float g_lift_spd = 0.0f;
 volatile float g_lift_pos = 0.0f;
@@ -171,7 +174,12 @@ void blockPickerTask(void *argument) {
             picker.start(static_cast<BlockPicker::Action>(g_pick_cmd - 1), {g_pick_angle_rad, g_extend1_m, g_extend2_m});
             g_pick_cmd = 0;
         }
-
+        
+        if (g_manual_id != 0xFF)
+        {
+            picker.setManualTarget(g_manual_id, g_manual_cmd);
+            g_manual_id = 0xFF;        
+        }
         picker.update();
 
         g_pick_done  = picker.isDone()  ? 1 : 0;

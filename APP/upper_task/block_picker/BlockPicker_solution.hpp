@@ -139,7 +139,11 @@ public:
     static constexpr float kExtendPreset[2] = { 0.001f, 0.199f };  // m
     static constexpr float kAlignPreset[3]  = { 0.0f,  1.57f, -1.57f  };  // rad
     static constexpr float kLiftPreset[2]   = { 0.0f,  -0.030f };  // m
-    
+    static constexpr uint8_t kPresetLen[3] = {
+    sizeof(kExtendPreset) / sizeof(kExtendPreset[0]),   
+    sizeof(kAlignPreset)  / sizeof(kAlignPreset[0]),   
+    sizeof(kLiftPreset)   / sizeof(kLiftPreset[0]),    
+};
     static constexpr StepDef kPickExtendTable[] = {
       //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
         {  kNoMove,  kNoMove,    kNoMove,    0.0f,      false,   0,     0,  true,  3000, false}, // 1 回中点
@@ -176,28 +180,22 @@ public:
     };
 
     void ConfigPump(std::function<void(Cup, bool)> f) { pump_ctl_ = f; }
+    
     void setManualTarget(uint8_t id, uint8_t cmd)
     {
-        if (id == last_id_ && cmd == last_cmd_)
+        if ((step_ != Step::kIdle && step_ != Step::kDone) || id > 2 || cmd >= kPresetLen[id] || (id == last_id_ && cmd == last_cmd_))
             return;
-        if(id == 0)
-        {
-          ext_pos_cmd_ = kExtendPreset[cmd];
-        }
+        if(id == 0)  
+          ext_pos_cmd_[kExtend1] = ext_pos_cmd_[kExtend2] = kExtendPreset[cmd];
         else if (id == 1)
-        {
-          ext_pos_cmd_ 
-        }
+          rot_pos_cmd_[kAlign1]  = rot_pos_cmd_[kAlign2]  = kAlignPreset[cmd];
         else if (id == 2)
-        {
-            BlockPickerCmd::Start(BlockPicker::Action::kPlaceExtend, 1.57f, 0.199f, 0.140f);
-        }
-        
+           lift_pos_cmd_ = kLiftPreset[cmd];
+
         last_id_ = id;
         last_cmd_ = cmd;
-       
-       
     }
+
     void start(Action action, const PickCmd &cmd)
     {
         action_ = action;
