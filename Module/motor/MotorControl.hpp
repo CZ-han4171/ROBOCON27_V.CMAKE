@@ -18,50 +18,60 @@
 #include "main.h"
 #include <cmath>
 #include <cstdint>
+#include "optional"
 #include <stdatomic.h>
 #include <stdint.h>
 #include "bsp_dwt.h"
 #include "Motor.hpp"
 #include "pid_controller.hpp"
+#include "ControlOptimize.hpp"
 #include "tool.hpp"
 #include "topic_pool.h"
 #include <functional>
 
+// #define stall_timeout_s_ 1.0f // 自动归位检测时长
+// #define unstuck_timeout_s_ 0.05f // 判断电机正常运转时长
+
+struct MitParam{
+    float speed;
+    float pos;
+    float torque;
+    float Kp;
+    float Kd;
+
+    MitParam(float speed_in = 0.0f,float pos_in = 0.0f,
+            float torque_in = 0.0f,float Kp_in = 0.0f,float Kd_in = 0.0f):
+                speed(speed_in),pos(pos_in),
+                torque(torque_in),Kp(Kp_in),Kd(Kd_in){}
+};
+
 class MotorControllerBase {
 public:
     MotorControllerBase() = default;
-
-    enum class Control_Improvement{
-        NONE,
-        SPEEDPLAN,
-    };
 
     enum class FeedBackDirection{
         kPositive,
         kNegative,
     };
 
-    struct PlanParam {
-        float Acc;
-        float Dec;
-        float kPlan2Pid;
-        float MixBegin;
-        float MixEnd;
-
-        PlanParam(float Acc_in = M_PI, float Dec_in = M_PI, float MixBegin_in = M_PI/4.0f, float Mix_End_in = M_PI/10.0f)
-            :Acc(Acc_in), Dec(Dec_in), MixBegin(MixBegin_in), MixEnd(Mix_End_in){}
-    };
-
     virtual void MotorCurrentCtrl(float current){};
     virtual void MotorSpeedCtrl_rad_s(float speed){};
     virtual void MotorSinglePosCtrl_rad(float single_pos){};
     virtual void MotorSumPosCtrl_rad(float sum_pos){};
-    virtual void MotorMitCtrl(float speed, float pos, float torque, float Kp, float Kd){};
+    virtual void MotorMitCtrl(MitParam mit_param){};
     virtual void MotorPsiCtrl(float pos, float speed, float current){};
+    virtual void ResetMotorPos(float home_pos){};
 
+    virtual float getMotorTorque(void){ return 0; };
     virtual float getMotorSpeed_rad(void){ return 0; };
     float getMotorSumPos_rad(void){ return feedback_rad_per_motor_rad_*getFeedBackSumPos_rad(); };
     float getMotorSinglePos_rad(void){ return Warp_ToRange(getMotorSumPos_rad(), -M_PI, M_PI); };
+    MitParam getMitParam_In(void){ return mit_param_in_; }
+
+    void init(const PidParam &speed_param, const PidParam &pos_param){
+        applyPidParam(speed_pid_, speed_param);
+        applyPidParam(pos_pid_, pos_param);
+    }
 
     std::function<float()> getFeedBackSumPos_rad;
     std::function<float()> getFeedBackSinglePos_rad;
@@ -69,18 +79,6 @@ public:
     void ConfigSinglePosSource(std::function<float()> func){ getFeedBackSinglePos_rad = func; }
     void ConfigFeedBackRatio(float ratio){ feedback_rad_per_motor_rad_ = ratio; }
 
-    void setMaxPosSpeed_rad_s(float MaxSpeed_rad_s){
-        pos_pid_.MaxOut = MaxSpeed_rad_s;
-    }
-    void ConfigControlImprovement(const Control_Improvement &Improvement){
-        Improvement_ = Improvement;
-    }
-    void ConfigSpeedPid(const PidParam &param){
-        applyPidParam(speed_pid_, param);
-    }
-    void ConfigPosPid(const PidParam &param){
-        applyPidParam(pos_pid_, param);
-    }
     static void applyPidParam(PID_t &pid, const PidParam &param) {
         pid = {};
         pid.Kp = param.kp;
@@ -91,54 +89,22 @@ public:
         pid.Improve = param.improve;
         PID_Init(&pid);
     }
-    void applyPlanParam(const PlanParam &plan_param){
-        plan_param_ = plan_param;
-    }
-
-    float UpdatePlanSpeed(float delat){
-        float w_Acc = fabs(pos_output_) + plan_param_.Acc*dt;
-        float w_Dec = sqrt(2.0f*plan_param_.Dec*fabs(delat));
-        float plan_pos_output_tmp;
-        if(pos_pid_.MaxOut < w_Acc && pos_pid_.MaxOut < w_Dec){
-            plan_pos_output_tmp = pos_pid_.MaxOut;
-        }else if(w_Acc > w_Dec){
-            plan_pos_output_tmp = w_Dec;
-        }else {
-            plan_pos_output_tmp = w_Acc;
-        };
-        return plan_pos_output_tmp*sign(delat);
-    };
-
-    float UpdatePlanK(float delat){
-        float K_tmp;
-        if(fabs(delat) > plan_param_.MixBegin){
-            K_tmp = 1.0f;
-        }else if(fabs(delat) <= plan_param_.MixBegin && fabs(delat) > plan_param_.MixEnd){
-            K_tmp = (fabs(delat)-(plan_param_.MixEnd))/((plan_param_.MixBegin)-(plan_param_.MixEnd));
-        }else if(fabs(delat) <= plan_param_.MixEnd){
-            K_tmp = 0.0f;
-        }
-        return K_tmp;
-    }
 
     float watch[10] = {0};
 
     float feedback_rad_per_motor_rad_ = 1.0f;
 
     float pid_speed_output_;
-    float pid_single_pos_output_;
-    float pid_sum_pos_output_;
+    float pid_pos_output_;
+    float torque_output_;
     PID_t speed_pid_{};
     PID_t pos_pid_{};
 
-    float plan_pos_output_;
-    float pos_output_;
+    MitParam mit_param_in_;
 
     float dt;
     uint32_t DWT_CNT;
 
-    Control_Improvement Improvement_{Control_Improvement::NONE};
-    PlanParam plan_param_;
 };
 
 class DJIMotorController : public MotorControllerBase{
@@ -155,58 +121,108 @@ public:
         feedback_rad_per_motor_rad_ = ratio;
     }
 
-    void init(const PlanParam &plan_param, const PidParam &speed_param, const PidParam &pos_param, const Control_Improvement &improvement){
-        applyPlanParam(plan_param);
-        ConfigSpeedPid(speed_param);
-        ConfigPosPid(pos_param);
-        ConfigControlImprovement(improvement);
-    }
-
     void MotorCurrentCtrl(float Current) override {
+        // if(AutoHome())return;
+
         motor_.setMotorCmd(Current);
     }
 
     void MotorSpeedCtrl_rad_s(float speed) override {
+        // if(AutoHome())return;
+
         pid_speed_output_ = PID_Calculate(
                 &speed_pid_,
                 getMotorSpeed_rad(), // 输出轴转速(rad/s)
                 speed);
         MotorCurrentCtrl(pid_speed_output_);
     }
-
+    
     void MotorSinglePosCtrl_rad(float single_pos) override {
+        // if(AutoHome())return;
+
         float delat = Warp_ToRange(single_pos - getMotorSinglePos_rad(), -M_PI, M_PI);
         MotorSumPosCtrl_rad(delat + getMotorSumPos_rad());
     }
 
     void MotorSumPosCtrl_rad(float sum_pos) override {
-        float actual_sum_pos = getMotorSumPos_rad();
-        float delat = sum_pos - actual_sum_pos;
-        dt = DWT_GetDeltaT(&DWT_CNT);
-        switch(Improvement_) {
-            case Control_Improvement::NONE:
-                pid_sum_pos_output_ = PID_Calculate(
+        // if(AutoHome())return;
+
+        pid_pos_output_ = PID_Calculate(
                 &pos_pid_,
-                actual_sum_pos, // 输出轴角度(rad)
+                getMotorSumPos_rad(), // 输出轴角度(rad)
                 sum_pos);
-                pos_output_ = pid_sum_pos_output_;
-                break;
-            case Control_Improvement::SPEEDPLAN:
-                pid_sum_pos_output_ = PID_Calculate(
-                &pos_pid_,
-                actual_sum_pos, // 输出轴角度(rad)
-                sum_pos);
-                plan_pos_output_ = UpdatePlanSpeed(delat);
-                plan_param_.kPlan2Pid = UpdatePlanK(delat);
-                pos_output_ = plan_pos_output_*plan_param_.kPlan2Pid + pid_sum_pos_output_*(1-plan_param_.kPlan2Pid);
-                break;
+        MotorSpeedCtrl_rad_s(pid_pos_output_);
+    }
+
+    void MotorMitCtrl(MitParam mit_param) override {
+        // if(AutoHome())return;
+        mit_param_in_ = mit_param;
+        
+        const float kt = motor_.getMotorTurqueConstant();
+        if (!std::isfinite(kt) || kt <= 0.0f) {
+            MotorCurrentCtrl(0.0f);
+            return;
         }
-        MotorSpeedCtrl_rad_s(pos_output_);
+        torque_output_ = mit_param_in_.torque + mit_param_in_.Kp*(mit_param_in_.pos - getMotorSumPos_rad()) + mit_param_in_.Kd*(mit_param_in_.speed - getMotorSpeed_rad());
+        const float current = torque_output_ / kt;
+        MotorCurrentCtrl(std::isfinite(current) ? current : 0.0f);
+    }
+
+    // bool isMotorStalled(){
+    //     dt = DWT_GetDeltaT(&DWT_CNT);
+    //     if(dt > 0.005f)dt = 0.005;
+    //     float estimated_torque_ = AutoHomeParam_.torque + AutoHomeParam_.Kd*fabs(AutoHomeParam_.speed);
+    //     if(fabs(getMotorSpeed_rad()) < 0.1f && fabs(motor_.getCurrentTorque()) > estimated_torque_/2.0f){
+    //         Unstuck_time_ = 0.0f;
+    //         Stall_time_ = Stall_time_ + dt;
+    //         if(Stall_time_ >= stall_timeout_s_){
+    //             Stall_time_ = 0.0f;
+    //             return true;
+    //         }
+    //     }else {
+    //         Unstuck_time_ = Unstuck_time_ + dt;
+    //         if(Unstuck_time_ >= unstuck_timeout_s_){
+    //             Unstuck_time_ = 0.0f;
+    //             Stall_time_ = 0.0f;
+    //         }
+    //     }
+    //     return false;
+    // }
+
+    // bool AutoHome(){
+    //     if(is_auto_home_){
+    //         if(isMotorStalled()){
+    //             is_auto_home_ = false;
+    //             motor_.ResetMotorPos(home_pos_);
+    //             return is_auto_home_;
+    //         }else {
+    //             const float kt = motor_.getMotorTurqueConstant();
+    //             if (!std::isfinite(kt) || kt <= 0.0f) {
+    //                 motor_.setMotorCmd(0.0f);
+    //             }else{
+    //                 torque_output_ = AutoHomeParam_.torque
+    //                          + AutoHomeParam_.Kp*(AutoHomeParam_.pos - getMotorSumPos_rad())
+    //                          + AutoHomeParam_.Kd*(AutoHomeParam_.speed - getMotorSpeed_rad());
+    //                 const float current = torque_output_ / kt;
+    //                 motor_.setMotorCmd(std::isfinite(current) ? current : 0.0f);
+    //             }
+    //             return is_auto_home_;
+    //         }
+    //     }
+    //     return is_auto_home_;
+    // }
+
+    float getMotorTorque(void) override {
+        return motor_.getCurrentTorque();
+    }
+
+    void ResetMotorPos(float home_pos) override {
+        motor_.ResetMotorPos(home_pos);
     }
 
     float getMotorSpeed_rad() override {
         return motor_.getCurrentSpeed();
-    }
+    } 
 
 private:
     MotorBase& motor_;
@@ -219,16 +235,17 @@ public:
         getFeedBackSinglePos_rad = [this]() -> float {return motor_.getCurrentSinglePos();};
     }
 
-    void MotorSpeedCtrl_rad_s(float speed){
+    void MotorSpeedCtrl_rad_s(float speed) override {
         motor_.speedControl(speed);
     };
-    void MotorPosCtrl_rad(float pos){
+    void MotorSumPosCtrl_rad(float pos) override {
         motor_.posWithSpeedControl(pos,pos_pid_.MaxOut);
     };
-    void MotorMitCtrl(float speed, float pos, float torque, float Kp, float Kd){
-        motor_.mitControl(speed,pos,torque,Kp,Kd);
+    void MotorMitCtrl(MitParam mit_param) override {
+        mit_param_in_ = mit_param;
+        motor_.mitControl(mit_param_in_.speed,mit_param_in_.pos,mit_param_in_.torque,mit_param_in_.Kp,mit_param_in_.Kd);
     };
-    void MotorPsiCtrl(float pos, float speed, float current){
+    void MotorPsiCtrl(float pos, float speed, float current) override {
         motor_.psiControl(pos,speed,current);
     };
 
@@ -241,6 +258,11 @@ public:
     explicit VESCMotorController(VESCMotor& motor) : motor_(motor) {
         getFeedBackSumPos_rad = [this]() -> float {return motor_.getCurrentSumPos();};
         getFeedBackSinglePos_rad = [this]() -> float {return motor_.getCurrentSinglePos();};
+    }
+    explicit VESCMotorController(VESCMotor& motor, BRT38B& Encoder, float ratio) : motor_(motor) {
+        getFeedBackSumPos_rad = [&Encoder]() -> float {return Encoder.getSumPos_rad();};
+        getFeedBackSinglePos_rad = [&Encoder]() -> float {return Encoder.getSinglePos_rad();};
+        feedback_rad_per_motor_rad_ = ratio;
     }
     
     enum VESC_SpeedControlMode {
@@ -270,11 +292,11 @@ public:
     }
 
     void MotorSumPosCtrl_rad(float sum_pos) override {
-        pid_sum_pos_output_ = PID_Calculate(
+        pid_pos_output_ = PID_Calculate(
                 &pos_pid_,
                 getMotorSumPos_rad(), // 输出轴角度(rad)
                 sum_pos);
-        MotorSpeedCtrl_rad_s(pid_sum_pos_output_);
+        MotorSpeedCtrl_rad_s(pid_pos_output_);
     }
 
     void setSpeedPidMode(VESC_SpeedControlMode mode){
