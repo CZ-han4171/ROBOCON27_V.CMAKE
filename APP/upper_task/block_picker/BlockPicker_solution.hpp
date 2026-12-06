@@ -183,7 +183,7 @@ public:
     
     void setManualTarget(uint8_t id, uint8_t cmd)
     {
-        if ((step_ != Step::kIdle && step_ != Step::kDone) || id > 2 || cmd >= kPresetLen[id] || (id == last_id_ && cmd == last_cmd_))
+        if ((step_ != Step::kIdle && step_ != Step::kDone) || id > 2 || cmd >= kPresetLen[id])
             return;
         if(id == 0)  
           ext_pos_cmd_[kExtend1] = ext_pos_cmd_[kExtend2] = kExtendPreset[cmd];
@@ -191,9 +191,6 @@ public:
           rot_pos_cmd_[kAlign1]  = rot_pos_cmd_[kAlign2]  = kAlignPreset[cmd];
         else if (id == 2)
            lift_pos_cmd_ = kLiftPreset[cmd];
-
-        last_id_ = id;
-        last_cmd_ = cmd;
     }
 
     void start(Action action, const PickCmd &cmd)
@@ -211,24 +208,7 @@ public:
 
     void update()
     {
-        if (step_ == Step::kIdle)
-        {
-            if (!hold_done_)
-            {
-                lift_pos_cmd_ = lift_.getAxisPos()[0];
-                ext_pos_cmd_  = ext_.getAxisPos();
-                rot_pos_cmd_  = rot_.getAxisPos();
-                hold_done_ = true;
-            }
-            lift_.setAxisPos({lift_pos_cmd_});
-            ext_.setAxisPos(ext_pos_cmd_);            
-            rot_.setAxisPos(rot_pos_cmd_);
-            return;
-        }
-        if (step_ == Step::kFault)
-            return;
-
-        if (step_ == Step::kDone)
+        if (step_ == Step::kDone || step_ == Step::kFault || step_ == Step::kIdle)
         {
             if (!hold_done_)
             {
@@ -370,8 +350,6 @@ private:
     GeneralAxis<2, 2> &rot_;
     Geometry geometry_;
     bool hold_done_ = false;
-    uint8_t last_id_  = 0xFF;
-    uint8_t last_cmd_ = 0xFF;
     float lift_pos_cmd_ = 0.0f;
     std::array<float, 2> ext_pos_cmd_{}; 
     float lift_speed_cmd_ = 0.0f;
