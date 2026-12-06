@@ -50,6 +50,8 @@
 #include "robot_devices.hpp"
 #include "spi_can_config.hpp"
 
+#include "uart_statemachine.hpp"
+
 osThreadId_t CAN1_Send_TaskHandle;
 osThreadId_t CAN2_Send_TaskHandle;
 osThreadId_t CAN3_Send_TaskHandle;
