@@ -50,6 +50,8 @@
 #include "robot_devices.hpp"
 #include "spi_can_config.hpp"
 
+#include "uart_statemachine.hpp"
+
 osThreadId_t CAN1_Send_TaskHandle;
 osThreadId_t CAN2_Send_TaskHandle;
 osThreadId_t CAN3_Send_TaskHandle;
@@ -71,8 +73,6 @@ extern FDCAN_HandleTypeDef hfdcan3;
 CanBus fdcan1_bus(hfdcan1);
 CanBus fdcan2_bus(hfdcan2);
 CanBus fdcan3_bus(hfdcan3);
-
-// can设备
 
 // 串口外设（回调+信号量唤醒处理线程进行解包）
 void onUsbRxCb(const uint8_t *data, size_t len, void *user);
