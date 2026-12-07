@@ -22,6 +22,7 @@ volatile float VPEVPTarget_meter = 0.0f;
 volatile float VPEClawTarget_meter = 0.0f;
 volatile float VPEVPActual_meter = 0.0f;
 volatile float VPEClawActual_meter = 0.0f;
+volatile float VPEClawActual_speed = 0.0f;
 volatile float VPMLTarget_meter = 0.0f;
 volatile float VPMLActual_meter = 0.0f;
 volatile float VPDLActual_meter = 0.0f;
@@ -81,6 +82,7 @@ constexpr uint32_t kTaskPeriod_ms = 1;
 } // namespace
 
 void VPTask(void *argument) {
+    arm_skyandball.init();
     TickType_t currentTime = xTaskGetTickCount();
     TickType_t phaseStartTime = currentTime;
 
@@ -91,7 +93,7 @@ void VPTask(void *argument) {
         switch (state) {
             case DDPTTestState::kHome:
                 DD_pantilt.setAxisPos({0.0f, 0.0f}, 1.0f);
-                arm_skyandballs_axes.setAxisPos({0.0f, 0.0f, 0.0f, 0.0f}, 3.0f);
+                arm_skyandballs_axes.setAxisPos({0.0f,  0.0f, 0.0f}, 3.0f);
                 if (DD_pantilt.AutoHome_complete) {
                     VP_L_motor_controller.MotorCurrentCtrl(0.0f);
                     VP_R_motor_controller.MotorCurrentCtrl(0.0f);
@@ -106,7 +108,7 @@ void VPTask(void *argument) {
                 // DD_pantilt.setAxisPos({VPpitchTarget_rad, VPyawTarget_rad}, 1.0f);
                 DL.setAxisPos({0.1f}, 5.0f);
                 arm_skyandballs_axes.setAxisPos(
-                    {VPEVPTarget_meter, VPEClawTarget_meter, VPMLTarget_meter, 0.0f}, 3.0f);
+                    {VPEVPTarget_meter, VPMLTarget_meter, 0.0f}, 3.0f);
                 VPisFinished = DL.AutoHome_complete &&
                                 DL.getAxisfinish()  &&
                                 (arm_skyandballs_axes.AutoHome_complete &&
@@ -124,7 +126,7 @@ void VPTask(void *argument) {
                 // DD_pantilt.setAxisPos({VPpitchTarget_rad, VPyawTarget_rad}, 1.0f);
                 DL.setAxisPos({0.1f}, 5.0f);
                 arm_skyandballs_axes.setAxisPos(
-                    {VPEVPTarget_meter, VPEClawTarget_meter, VPMLTarget_meter, 0.0f}, 3.0f);
+                    {VPEVPTarget_meter, VPMLTarget_meter, 0.0f}, 3.0f);
                 if (currentTime - phaseStartTime > pdMS_TO_TICKS(kDwellTime_ms)) {
                     step = (step + 1) % kDDPTTestPoints.size();
                     phaseStartTime = currentTime;
@@ -149,12 +151,15 @@ void VPTask(void *argument) {
             VPEClawTarget_meter = kExtensionTestPoints[step][1];
             VPMLTarget_meter = kExtensionTestPoints[step][2];
         }
-        const auto axis_pos = DD_pantilt.getAxisPos();
+        auto axis_pos = DD_pantilt.getAxisPos();
+        auto EClaw_pos = EClaw.getAxisPos();
+        auto EClaw_speed = EClaw.getAxisSpeed();
         VPpitchActual_rad = axis_pos[0];
         VPyawActual_rad = axis_pos[1];
         const auto axes_pos = arm_skyandballs_axes.getAxisPos();
         VPEVPActual_meter = axes_pos[Arm_SkyandBall::kEVP];
-        VPEClawActual_meter = axes_pos[Arm_SkyandBall::kEClaw];
+        VPEClawActual_speed = EClaw_speed[0];
+        VPEClawActual_meter = EClaw_pos[0];
         VPMLActual_meter = axes_pos[2];
         VPDLActual_meter = DL.getAxisPos()[0];
         VPDLTarget_meter = DL.Axis_traget_pos_[0];

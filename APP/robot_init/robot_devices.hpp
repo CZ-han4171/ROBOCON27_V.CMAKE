@@ -53,5 +53,5 @@ extern C610Motor Claw_motor;
 extern DJIMotorController Claw_motor_controller;
 extern GeneralAxis<1,1> Claw;
 
-extern GeneralAxis<4,5> arm_skyandballs_axes;
+extern GeneralAxis<3,4> arm_skyandballs_axes;
 extern Arm_SkyandBall arm_skyandball;

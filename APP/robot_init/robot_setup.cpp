@@ -48,7 +48,8 @@ MitParam AutoHomeParam_rad(-M_PI,0.0f,0.0f,0.0f,1.0f);
 
 
 const GeneralAxis<1, 2>::AutoHomeParam DL_home{{-0.15f,0.0f,0.0f,0.0f,150.0f}, 0.0f};
-const GeneralAxis<4, 5>::AutoHomeParam arm_skyandballs_axes_home{AutoHomeParam_meter, 0.0f};
+const GeneralAxis<1, 1>::AutoHomeParam EClaw_home{AutoHomeParam_meter, 0.0f};
+const GeneralAxis<3, 4>::AutoHomeParam arm_skyandballs_axes_home{AutoHomeParam_meter, 0.0f};
 const DD_PanTilt::AutoHomeParam DDPT_pitch_home{{M_PI,0.0f,0.0f,0.0f,1.0f}, M_PI}; 
 
 void RobotDevices_Init() {
@@ -68,7 +69,7 @@ void RobotDevices_Init() {
     EVP_motor_controller.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
     EClaw_motor_controller.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
     // EVP.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
-    // EClaw.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
+    EClaw.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
 
     DL_L_motor.init();
     DL_R_motor.init();
@@ -89,14 +90,18 @@ void RobotDevices_Init() {
     DD_pantilt.ConfigOptions({1}, {{.isEnableWrapped = true}});
     DD_pantilt.ConfigLimit({0, 1}, {{0.0f, 180.0f * kDegToRad}, {0.0f, 360.0f * kDegToRad}});
     DL.ConfigLimit({0}, {{0.0f, 0.730f}});
+    EClaw.ConfigLimit({0}, {{0.0f, 0.3f}});
     arm_skyandballs_axes.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
-    arm_skyandballs_axes.ConfigLimit({0, 1, 2, 3}, {{0.0f, 0.3f}, {0.0f, 0.3f}, {0.0f, 0.04f}, {0.0f, 0.05f}});
-
-    DL.ConfigAutoHome({0}, {DL_home});
-    arm_skyandballs_axes.ConfigAutoHome({0, 1, 2, 3}, {arm_skyandballs_axes_home, arm_skyandballs_axes_home, arm_skyandballs_axes_home, arm_skyandballs_axes_home});
+    arm_skyandballs_axes.ConfigLimit({0, 1, 2}, {{0.0f, 0.3f}, {0.0f, 0.04f}, {0.0f, 0.05f}});
+    
     DD_pantilt.ConfigAutoHome({0}, {DDPT_pitch_home});
-
-    DL.ConfigFinishParam(0.002f, 0.005f);
-    arm_skyandballs_axes.ConfigFinishParam(0.05f, 0.05f);
+    DL.ConfigAutoHome({0}, {DL_home});
+    EClaw.ConfigAutoHome({0}, {EClaw_home});
+    arm_skyandballs_axes.ConfigAutoHome({0, 1, 2}, {arm_skyandballs_axes_home, arm_skyandballs_axes_home, arm_skyandballs_axes_home});
+    
     DD_pantilt.ConfigFinishParam(0.05f, 0.05f);
+    DL.ConfigFinishParam(0.002f, 0.005f);
+    EClaw.ConfigFinishParam(0.002f, 0.005f);
+    arm_skyandballs_axes.ConfigFinishParam(0.05f, 0.05f);
+    
 }
