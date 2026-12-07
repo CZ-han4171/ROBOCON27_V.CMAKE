@@ -6,6 +6,7 @@
  * @date 2024-09-26
  */
 #include "topics.hpp"
+#include "memory_map.h"
 
 #include <atomic>
 #include <cstdint>
@@ -126,8 +127,8 @@ struct internal_topic {
   bool in_use;
 };
 
-static internal_topic g_topic_pool[TOPICS_MAX_TOPICS]{};
-static subscriber_state
+D1_BSS_ATTR static internal_topic g_topic_pool[TOPICS_MAX_TOPICS]{};
+D1_BSS_ATTR static subscriber_state
     g_sub_pool[TOPICS_MAX_TOPICS * TOPICS_MAX_SUBS_PER_TOPIC]{};
 
 static void queue_init(topic_queue_t *queue, uint32_t capacity);

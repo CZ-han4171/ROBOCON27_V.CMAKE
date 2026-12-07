@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file control_task.cpp
  * @author 大帅将军 / lxlx
  * @brief
@@ -97,22 +97,7 @@ void controlTask(void *argument) {
             /////////////////debug end///////////////////////
         }
 
-        if (fsm_chassis_cmd_sub.TryGet(&fsm_cmd)) {
-            fsmCmdUpdateTime = now;
-        } else if (now - fsmCmdUpdateTime > kFsmCmdTimeout) {
-            fsm_cmd = pub_chassis_cmd{};   // 状态机断流 -> 清零，避免底盘一直跑最后一条指令
-        }
-        const bool auto_mode = (control_rm_cmd.swD == RM_2_POS_SW_State_t::DOWN);
-
-        if (auto_mode != last_auto_mode) {
-            last_auto_mode = auto_mode;
-            chassis_data_pub.Publish(pub_chassis_cmd{});   // 切换瞬间先发一次 0
-        } else if (auto_mode) {
-            chassis_data_pub.Publish(fsm_cmd);
-        } else {
-            chassis_data_pub.Publish(robot_v_aim_cmd);
-        }
-
+        // bspCanBusOffService();
         vTaskDelayUntil(&currentTime, 1);
     }
 }
