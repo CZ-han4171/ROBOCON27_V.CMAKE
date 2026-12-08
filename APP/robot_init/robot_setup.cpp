@@ -23,6 +23,7 @@
 #include "topic_pool.h"
 #include "topics.hpp"
 #include "robot_devices.hpp"
+#include "debug_printer.hpp"
 #include <array>
 #include <math.h>
 #include <sys/types.h>
@@ -106,4 +107,7 @@ void RobotDevices_Init() {
     blockpicker_rad_axis.ConfigAutoHome({0, 1},
                                         {{BlockPicker_Rot_HomeMit, 0.0f},
                                          {BlockPicker_Rot_HomeMit, 0.0f}});
+
+    g_debug_printer.Register(0, &blockpicker_lift_motor);
+    g_debug_printer.Register(0, &blockpicker_lift_axis.Axis_actual_pos_[0]);                                     
 }
