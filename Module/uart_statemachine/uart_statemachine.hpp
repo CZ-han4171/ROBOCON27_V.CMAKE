@@ -10,6 +10,26 @@
 static constexpr size_t kUART_DataFrameBufferSize = 10; //缓存区的有效无重数据帧数量
 static constexpr size_t kUART_DataMaxLength = 64;       //数据帧中数据的最大长度
 
+class UartDevice
+{
+public:
+    explicit UartDevice(uint8_t id) : id_(id) {}
+    virtual ~UartDevice() = default;
+
+    virtual bool matchRx(uint8_t id) const
+    {
+        return id == id_;
+    }
+    
+    virtual void onRx(const uint8_t* data, uint8_t len)
+    {
+        (void)data;
+        (void)len;
+    }
+private:
+    uint8_t id_;
+};
+
 class UartStateMachine {
 public:
     struct UART_DataFrame{
@@ -60,6 +80,25 @@ public:
         TAILSIGN_1,
         TAILSIGN_2
     };
+
+    uint8_t registerDevice(UartDevice* device) {
+        if (device == nullptr)
+            return 1;
+
+        for (auto* item : device_) {
+            if (item == device)
+                return 0;
+        }
+
+        for (auto& item : device_) {
+            if (item == nullptr) {
+                item = device;
+                return 0;
+            }
+        }
+
+        return 2;
+    }
 
     UartStateMachine(UartPort& uart_port)
     :uart_port_(uart_port) {}
@@ -251,6 +290,15 @@ public:
                             current_state_ = State::HEADSIGN_1;
                             framecount_++;
                             AssembleDataBuffer(packet_id_, data_, packet_length_);
+                            for (uint8_t i = 0; i < kMaxDevices; ++i) {
+                                if (device_[i] == nullptr)
+                                    continue;
+
+                                if (!device_[i]->matchRx(packet_id_))
+                                    continue;
+
+                                device_[i]->onRx(data_, packet_length_);
+                            }
                         }
                         else {
                             error_counter_.tailsign_error_count++;
@@ -430,4 +478,8 @@ private:
 
     ErrorCounter error_counter_{0, 0,
                                  0, 0};
+    
+
+    static constexpr uint8_t kMaxDevices = 24;
+    UartDevice* device_[kMaxDevices]{};
 };
