@@ -142,12 +142,11 @@ typedef struct {
 
 /*UART准备的结构体请放在这里*/
 
-struct VisionToArmSkyandBall 
-{
-  static constexpr uint8_t id = 0x01;
-  uint8_t length;
-  float yaw;
-  bool isdetectedSkyBlock;
+struct VisionToArmSkyandBall {
+  uint8_t id;
+  uint8_t color;
+  bool valid;
+  float value;
 };
 
 #pragma pack(pop)

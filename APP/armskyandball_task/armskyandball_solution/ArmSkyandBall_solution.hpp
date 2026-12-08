@@ -19,7 +19,7 @@ class Arm_SkyandBall
 public:
     Arm_SkyandBall(DD_PanTilt& DD_pantilt,GeneralAxis<1,2> &DL, GeneralAxis<1,1>& EClaw, GeneralAxis<3,4>& arm_skyandballs_axes)
     : DD_pantilt_(DD_pantilt), DL_(DL), EClaw_(EClaw), arm_skyandballs_axes_(arm_skyandballs_axes) {}
-    enum class ActionSign : uint8_t {NONE, GRAB_SKYBLOCK, GRAB_BALL, FLIP_SKYBLOCK};
+    enum class ActionSign : uint8_t {NONE, GRAB_SKYBLOCK, GRAB_BALL, FLIP_SKYBLOCK, TEST};
     enum Axis_Index : uint8_t {kEVP = 0, kML = 1, kClaw = 2, kAxisCount = 3};
     enum class State : uint8_t {IDLE, RUNNING, FINISHED, TIMEOUT};
     enum class Suction : uint8_t {ON, OFF};
@@ -232,11 +232,15 @@ public:
                         stepAxesStartTick_ = xTaskGetTickCount();
                         clearVisionData();
                         setTarget(next);
+                        break;
                     }
                     else if(commands[stepIndex_].visionmode == VisionMode::SCAN) scanning(commands[stepIndex_].EClaw_meter, 0.03f, 0.005);
                     else if(commands[stepIndex_].visionmode == VisionMode::TRACK) Tracking();
                 }    
-
+                else if(!isAxesFinish())
+                {
+                    setTarget(lastcommand_);
+                }
 
                 if (isAxesFinish() && commands[stepIndex_].visionmode == VisionMode::NONE) {
                     if(stepSuctionStartTick_ == 0)
@@ -284,6 +288,13 @@ public:
         }
     }
 
+    VisionMode activeVisionMode() const
+    {
+        if (chain_state_ != State::RUNNING || stepIndex_ >= commandCount_)
+            return VisionMode::NONE;
+        return commands_[stepIndex_].visionmode.value_or(VisionMode::NONE);
+    }
+
     void dispatchAction(ActionSign sign)
     {
         const bool isChanged = sign != lastSign_;
@@ -307,6 +318,9 @@ public:
                 break;
             case ActionSign::FLIP_SKYBLOCK:
                 actionchaint_translator(flip_skyblock_chain);
+                break;
+            case ActionSign::TEST:
+                actionchaint_translator(vision_test_chain_);
                 break;
         }
     }
@@ -365,11 +379,17 @@ private:
         Command{.DL_meter = 0.730f, .EClaw_meter = 0.0f, .Claw_meter = 0.043f},
         Command{.DL_meter = 0.03f, .EClaw_meter = 0.0f, .Claw_meter = 0.020f}
     };
-    std::array<Command, 4> grab_skyblock_chain{
-        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.03f,},
+    std::array<Command, 5> grab_skyblock_chain{
+        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .Common_T_s = 0.3f},
+        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .EClaw_meter = 0.3f, .Common_T_s = 13.0f, .Timeout_s = 26.0f, .visionmode = VisionMode::SCAN},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.01f, .Common_T_s = 3.0f, .suction_s = 2.0f, .suction = Suction::ON},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.720f, .EVP_meter = 0.3f, .Common_T_s = 3.0f, .suction_s = 2.0f, .suction = Suction::OFF},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.03f,}
+    };
+    std::array<Command, 3> vision_test_chain_{
+        Command{.Common_T_s = 13.0f, .Timeout_s = 26.0f},
+        Command{.EClaw_meter = 0.20f, .Common_T_s = 13.0f, .Timeout_s = 26.0f, .visionmode = VisionMode::SCAN},
+        Command{.Common_T_s = 13.0f , .Timeout_s = 20.0f}
     };
     std::array<Command,10> flip_skyblock_chain{
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.730f, .Common_T_s = 3.0f},

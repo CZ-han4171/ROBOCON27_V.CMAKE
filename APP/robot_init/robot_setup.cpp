@@ -88,7 +88,7 @@ void RobotDevices_Init() {
     // Claw.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
 
     DD_pantilt.ConfigOptions({1}, {{.isEnableWrapped = true}});
-    DD_pantilt.ConfigLimit({0, 1}, {{0.0f, 180.0f * kDegToRad}, {0.0f, 360.0f * kDegToRad}});
+    DD_pantilt.ConfigLimit({0, 1}, {{0.0f, 180.0f * kDegToRad}, {-180.0f * kDegToRad, 180.0f * kDegToRad}});
     DL.ConfigLimit({0}, {{0.0f, 0.730f}});
     EClaw.ConfigLimit({0}, {{0.0f, 0.3f}});
     arm_skyandballs_axes.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);

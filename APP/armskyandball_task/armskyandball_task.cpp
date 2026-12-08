@@ -4,12 +4,22 @@
 #include "robot_devices.hpp"
 #include "tool.hpp"
 #include "fdcan.h"
+#include "topics.hpp"
+#include "topic_pool.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
 osThreadId_t VPTaskHandle;
+
+// [color: blue, red][field: area ratio, angle degrees, center Y ratio]
+volatile float VPVisionValue[2][3]{};
+volatile bool VPVisionValid[2][3]{};
+volatile uint32_t VPVisionRxCount = 0;
+volatile uint8_t VPVisionScanColor = 0; // 0 = blue, 1 = red
+volatile uint32_t VPVisionScanAcceptedCount = 0;
+volatile bool VPStartVisionTest = false;
 
 // ---------- DDPT 测试调试观察变量 ----------
 volatile float VPleftMotorSumPos_rad = 0.0f;
@@ -60,24 +70,74 @@ namespace {
 enum class DDPTTestState : uint32_t { kHome = 0, kMove, kDwell, kTimeout };
 
 constexpr std::array<std::array<float, 2>, 5> kDDPTTestPoints{{
-    {45.0f * kDegToRad, 0.0f * kDegToRad},
-    {90.0f * kDegToRad, 90.0f * kDegToRad},
-    {135.0f * kDegToRad, 180.0f * kDegToRad},
-    {90.0f * kDegToRad, 270.0f * kDegToRad},
-    {45.0f * kDegToRad, 0.0f * kDegToRad},
+    {0.0f * kDegToRad, 0.0f * kDegToRad},
+    {0.0f * kDegToRad, 0.0f * kDegToRad},
+    {0.0f * kDegToRad,0.0f * kDegToRad},
+    {0.0f * kDegToRad, 0.0f * kDegToRad},
+    {0.0f * kDegToRad, 0.0f * kDegToRad},
 }};
 
 constexpr std::array<std::array<float, 3>, 5> kExtensionTestPoints{{
-    {0.30f, 0.3f, 0.015f},
-    {0.30f, 0.3f, 0.015f},
-    {0.00f, 0.0f, 0.0f},
-    {0.15f, 0.15f, 0.015f},
-    {0.00f, 0.10f, 0.00f},
+    {0.0f, 0.0f, 0.0f},
+    {0.0f, 0.0f, 0.0f},
+    {0.0f, 0.0f, 0.0f},
+    {0.0f, 0.0f, 0.0f},
+    {0.0f, 0.0f, 0.0f},
 }};
 
 constexpr uint32_t kDwellTime_ms = 3000;
 constexpr uint32_t kMoveTimeout_ms = 8000; 
 constexpr uint32_t kTaskPeriod_ms = 1;
+constexpr bool kEnableLegacyMotionTest = false;
+
+TypedTopicSubscriber<VisionToArmSkyandBall> vision_sub("arm_vision", 32);
+
+void processVisionTopic(uint8_t& scan_color, Arm_SkyandBall::VisionMode mode)
+{
+        const uint8_t selected_color = VPVisionScanColor;
+        if (selected_color != scan_color) {
+            scan_color = selected_color;
+            arm_skyandball.clearVisionData();
+        }
+
+        VisionToArmSkyandBall vision{};
+        for (unsigned i = 0; i < 32 && vision_sub.TryGet(&vision); ++i) {
+            if (vision.color > 1 || vision.id < 0x10 || vision.id > 0x12)
+                continue;
+
+            const auto field = vision.id - 0x10;
+            VPVisionValue[vision.color][field] = vision.valid ? vision.value : 0.0f;
+            VPVisionValid[vision.color][field] = vision.valid;
+            VPVisionRxCount = VPVisionRxCount + 1U;
+
+            if (vision.color != scan_color)
+                continue;
+            const bool scan = mode == Arm_SkyandBall::VisionMode::SCAN;
+            const bool track = mode == Arm_SkyandBall::VisionMode::TRACK;
+            if ((!scan || vision.id != 0x11) &&
+                (!track || (vision.id != 0x11 && vision.id != 0x12)))
+                continue;
+            if (!vision.valid) {
+                arm_skyandball.clearVisionData();
+                continue;
+            }
+
+            // In TRACK, only a new center measurement advances the frame history.
+            if (track && (vision.id != 0x12 || !VPVisionValid[scan_color][1]))
+                continue;
+
+            Arm_SkyandBall::VisionData_ArmSkyandBall frame{};
+            frame.yaw_rad = VPVisionValue[scan_color][1] * kDegToRad;
+            if (scan)
+                frame.isSkyBlockDetected = true;
+            else
+                frame.measure_persent = vision.value;
+
+            if (arm_skyandball.getVisionData(frame) && scan)
+                VPVisionScanAcceptedCount = VPVisionScanAcceptedCount + 1U;
+        }
+
+}
 
 } // namespace
 
@@ -88,9 +148,17 @@ void VPTask(void *argument) {
 
     DDPTTestState state = DDPTTestState::kHome;
     size_t step = 0;
+    uint8_t scan_color = VPVisionScanColor;
 
     for (;;) {
-        switch (state) {
+        const bool start_vision_test = VPStartVisionTest;
+        processVisionTopic(scan_color, arm_skyandball.activeVisionMode());
+
+        if (!kEnableLegacyMotionTest || start_vision_test) {
+            arm_skyandball.dispatchAction(start_vision_test
+                ? Arm_SkyandBall::ActionSign::TEST
+                : Arm_SkyandBall::ActionSign::NONE);
+        } else if (kEnableLegacyMotionTest) switch (state) {
             case DDPTTestState::kHome:
                 DD_pantilt.setAxisPos({0.0f, 0.0f}, 1.0f);
                 arm_skyandballs_axes.setAxisPos({0.0f,  0.0f, 0.0f}, 3.0f);
@@ -144,7 +212,8 @@ void VPTask(void *argument) {
             }
         }
 
-        if (state == DDPTTestState::kMove || state == DDPTTestState::kDwell) {
+        if (kEnableLegacyMotionTest && !start_vision_test &&
+            (state == DDPTTestState::kMove || state == DDPTTestState::kDwell)) {
             VPpitchTarget_rad = kDDPTTestPoints[step][0];
             VPyawTarget_rad = kDDPTTestPoints[step][1];
             VPEVPTarget_meter = kExtensionTestPoints[step][0];

@@ -30,6 +30,7 @@
 #include "ROSCom.hpp"
 #include "UartPort.hpp"
 #include "UsbPort.hpp"
+#include <cmath>
 #include "rm_pocket.hpp"
 #include "pm20s.hpp"
 #include "tim.h"
@@ -162,7 +163,10 @@ ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
 // constexpr uint8_t kExamplePayloadLength = kUART_DataMaxLength;
 // constexpr uint32_t kExampleTxDelayTicks = 2;
 // UartStateMachine uart3Tx(uart3_port);
-// UartStateMachine uart5Rx(uart5_port);
+static UartStateMachine uart5Rx(uart5_port);
+static TypedTopicPublisher<VisionToArmSkyandBall> vision_pub("arm_vision");
+volatile uint32_t uart5_vision_rx_count = 0;
+volatile uint32_t uart5_vision_publish_failures = 0;
 
 // // 在调试器中观察已发送、已接收和错误计数。
 // volatile HAL_StatusTypeDef exampleTxStatus = HAL_OK;
@@ -249,6 +253,7 @@ uint8_t comServiceInit() {
     return 1;
   }
 
+  uart5Rx.init(UartStateMachine::Param{});
   uart5_rx_semphore = osSemaphoreNew(1, 0, NULL);
   if (uart5_rx_semphore == NULL || uart5_port.startRx() != HAL_OK) {
     return 1;
@@ -483,23 +488,34 @@ void uart3SendTask(void *argument) {
   }
 }
 
-//debug串口暂时先只做发送
 void uart5RxProcessTask(void *argument) {
   (void)argument;
-  for(;;)
-  {
-    // if (osSemaphoreAcquire(uart5_rx_semphore, osWaitForever) != osOK) {
-    //   osDelay(1);
-    //   continue;
-    // }
+  for (;;) {
+    if (osSemaphoreAcquire(uart5_rx_semphore, osWaitForever) != osOK)
+      continue;
 
-    // uart5Rx.processRxData(countExampleRxFrame);
-    // const auto errors = uart5Rx.getErrorCounters();
-    // exampleRxErrors.headsign_error_count = errors.headsign_error_count;
-    // exampleRxErrors.length_error_count = errors.length_error_count;
-    // exampleRxErrors.crc_error_count = errors.crc_error_count;
-    // exampleRxErrors.tailsign_error_count = errors.tailsign_error_count;
-    osDelay(osWaitForever);
+    uart5Rx.processRxData([](const UartStateMachine::UART_DataFrame& frame) {
+      if (frame.id < 0x10 || frame.id > 0x12 || frame.length != 12)
+        return;
+
+      static_assert(sizeof(float) == 4);
+      float fields[3];
+      std::memcpy(fields, frame.data, sizeof(fields));
+      const float color = fields[0];
+      const float valid = fields[1];
+      const float value = fields[2];
+      if ((color != 0.0f && color != 1.0f) ||
+          (valid != 0.0f && valid != 1.0f) ||
+          (valid == 1.0f && !std::isfinite(value)))
+        return;
+
+      const VisionToArmSkyandBall message{
+          frame.id, static_cast<uint8_t>(color), valid == 1.0f,
+          valid == 1.0f ? value : 0.0f};
+      uart5_vision_rx_count = uart5_vision_rx_count + 1U;
+      if (!vision_pub.Publish(message))
+        uart5_vision_publish_failures = uart5_vision_publish_failures + 1U;
+    });
   }
 }
 
@@ -536,6 +552,7 @@ void DebugSerialTask(void *argument) {
     vTaskDelayUntil(&currentTime, 10);//10ms发送一次
   }
 }
+
 
 void usbCdcProcessTask(void *argument) {
 

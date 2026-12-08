@@ -57,6 +57,3 @@ extern CanBus fdcan3_bus;
 }
 #endif
 
-#ifdef __cplusplus
-
-#endif
