@@ -4,6 +4,8 @@
 #include <type_traits>
 
 #include "UartPort.hpp"
+#include "FreeRTOS.h"
+#include "task.h"
 
 static constexpr size_t kUART_DataFrameBufferSize = 10; //缓存区的有效无重数据帧数量
 static constexpr size_t kUART_DataMaxLength = 64;       //数据帧中数据的最大长度
@@ -123,7 +125,7 @@ public:
         pack_data[6 + input_uart_dataframe.length] = param_.tail[0];
         pack_data[7 + input_uart_dataframe.length] = param_.tail[1];
     
-        return uart_port_.write(pack_data, 8 + input_uart_dataframe.length);
+        return uart_port_.writeDma(pack_data, 8 + input_uart_dataframe.length);
         
     }
 
@@ -265,55 +267,21 @@ public:
                 }
             }
         }
-    }
-
-    void AssembleDataBuffer(uint8_t packet_id, const uint8_t *data, uint8_t length)
-    {
-        UART_DataFrame frame;
-        frame.id = packet_id;
-        frame.length = length;
-        for (uint8_t i = 0; i < length; ++i) {
-            frame.data[i] = data[i];
-        }
-        uint8_t index = 0;
-
-        while(index < buffer_dataidcount_) {
-            if (data_frame_buffer_[index].id == packet_id) {
-                break;
-            }
-            ++index;
-        }
-
-        if(index == buffer_dataidcount_)
-        {
-            if(buffer_dataidcount_ < kUART_DataFrameBufferSize)
-            {
-                buffer_dataidcount_++;
-            }
-            else
-            {
-                index = kUART_DataFrameBufferSize - 1;
-            }
-        }
-
-        while(index > 0) {
-            data_frame_buffer_[index] = data_frame_buffer_[index - 1];
-            index--;
-        }
-
-        data_frame_buffer_[0] = frame;
     }   
 
     bool getDataFrameBuffer(UART_DataFrame &output, const uint8_t id)const
     {
+        taskENTER_CRITICAL();
         for(uint8_t i = 0; i < buffer_dataidcount_; ++i)
         {
             if(data_frame_buffer_[i].id == id)
-            {
+            {   
                 output = data_frame_buffer_[i];
+                taskEXIT_CRITICAL();
                 return true;
             }
         }
+        taskEXIT_CRITICAL();
         return false;
     }
 
@@ -420,6 +388,45 @@ private:
     UART_DataFrame data_frame_buffer_[kUART_DataFrameBufferSize]{};
     uint8_t framecount_ = 0;
     uint8_t buffer_dataidcount_ = 0;
+
+    void AssembleDataBuffer(uint8_t packet_id, const uint8_t *data, uint8_t length)
+    {
+        taskENTER_CRITICAL();
+        UART_DataFrame frame;
+        frame.id = packet_id;
+        frame.length = length;
+        for (uint8_t i = 0; i < length; ++i) {
+            frame.data[i] = data[i];
+        }
+        uint8_t index = 0;
+
+        while(index < buffer_dataidcount_) {
+            if (data_frame_buffer_[index].id == packet_id) {
+                break;
+            }
+            ++index;
+        }
+
+        if(index == buffer_dataidcount_)
+        {
+            if(buffer_dataidcount_ < kUART_DataFrameBufferSize)
+            {
+                buffer_dataidcount_++;
+            }
+            else
+            {
+                index = kUART_DataFrameBufferSize - 1;
+            }
+        }
+
+        while(index > 0) {
+            data_frame_buffer_[index] = data_frame_buffer_[index - 1];
+            index--;
+        }
+
+        data_frame_buffer_[0] = frame;
+        taskEXIT_CRITICAL();
+    }
 
     ErrorCounter error_counter_{0, 0,
                                  0, 0};
