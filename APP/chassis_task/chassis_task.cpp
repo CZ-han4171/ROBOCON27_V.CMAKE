@@ -23,6 +23,7 @@
 #include "com_config.hpp"
 #include "robot_devices.hpp"
 #include "pid_controller.hpp"
+#include "TrajectTrack.hpp"
 #include "topic_pool.hpp"
 #include "topics.hpp"
 #include <array>
@@ -71,6 +72,10 @@ OmniChassis OmniChassis_solve(Omni_Chassis,chassis_data_sub_cmd,OmniChassisParam
 OmniChassisAxis OmniChassisAxis_solve(OmniChassis_solve);
 ChassisLift ChassisLift_solve(chassis_Lift,LiftDrive,chassis_data_sub_cmd);
 
+TrajectTrack TrajectTrack_solve( {Control_Improvement::NONE},
+                                 {},
+                                 {3.3f,0.5f,0.05f,10.0f,0.01f,NONE});
+
 ControlOptimizer<1> chassis_omega_optimizer;
 PidParam track_omega{5.30f,0.3f,0.55f,MAX_VELOCITY_ANGULAR*0.75,0.01f,Integral_Limit};
 
@@ -87,6 +92,8 @@ static inline void chassisInit() {
     OmniChassisAxis_solve.init(Control_Improvement::SPEEDPLAN,
                                 {0.5f,0.6f,1.0f},
                                 {3.0f,0.6f,0.01f,1.5f,0.0f,NONE});
+
+    TrajectTrack_solve.sendChassisdata(chassis_data_sub_cmd);
 }
 void Position_Data_solution();
 
@@ -116,6 +123,9 @@ void chassisTask(void *argument) {
             }
             case ChassisMode::PosCtrl : {
                 OmniChassisAxis_solve.setAxisPos({chassis_sub_cmd.x,chassis_sub_cmd.y,chassis_sub_cmd.yaw});
+                break;
+            }
+            case ChassisMode::TrajectCtrl : {
                 break;
             }
             default: 

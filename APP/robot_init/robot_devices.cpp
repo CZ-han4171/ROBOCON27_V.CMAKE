@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <math.h>
 #include <sys/types.h>
+#include "TrajectTrack.hpp"
 #include "Motor.hpp"
 #include "MotorControl.hpp"
 #include "Axis.hpp"
@@ -91,4 +92,3 @@ DJIMotorController lift_Drive_controller2(lift_Drive_motor2);
 
 GeneralAxis<1,2> LiftDrive({{{&lift_Drive_controller1,&lift_Drive_controller2}}},
                             {1.0f,-1.0f});
-
