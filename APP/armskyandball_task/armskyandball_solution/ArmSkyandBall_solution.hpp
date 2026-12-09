@@ -27,7 +27,7 @@ public:
 
     struct Command
     {
-        float pitch_rad;
+        float pitch_rad = 180.0f;
         float yaw_rad;
         float DL_meter;
         float ML_meter;
@@ -304,31 +304,39 @@ public:
 
     void dispatchAction(ActionSign sign)
     {
-        const bool isChanged = sign != lastSign_;
-        lastSign_ =  sign;
-        if(isChanged && sign != ActionSign::NONE)
+        const bool HOME = DD_pantilt_.AutoHome_complete && DL_.AutoHome_complete && arm_skyandballs_axes_.AutoHome_complete && EClaw_.AutoHome_complete;
+        if(HOME)
         {
-            Sign_ = sign;
-            isStopped_ = false;
-            chain_state_ = State::IDLE;
+            const bool isChanged = sign != lastSign_;
+            lastSign_ =  sign;
+            if(isChanged && sign != ActionSign::NONE)
+            {
+                Sign_ = sign;
+                isStopped_ = false;
+                chain_state_ = State::IDLE;
+            }
+            
+            switch(Sign_)
+            {
+                case ActionSign::NONE:
+                    break;
+                case ActionSign::GRAB_BALL:
+                    actionchaint_translator(grab_ball_chain);
+                    break;
+                case ActionSign::GRAB_SKYBLOCK:
+                    actionchaint_translator(grab_skyblock_chain);
+                    break;
+                case ActionSign::FLIP_SKYBLOCK:
+                    actionchaint_translator(flip_skyblock_chain);
+                    break;
+                case ActionSign::TEST:
+                    actionchaint_translator(vision_test_chain_);
+                    break;
+            }
         }
-
-        switch(Sign_)
-        {
-            case ActionSign::NONE:
-                break;
-            case ActionSign::GRAB_BALL:
-                actionchaint_translator(grab_ball_chain);
-                break;
-            case ActionSign::GRAB_SKYBLOCK:
-                actionchaint_translator(grab_skyblock_chain);
-                break;
-            case ActionSign::FLIP_SKYBLOCK:
-                actionchaint_translator(flip_skyblock_chain);
-                break;
-            case ActionSign::TEST:
-                actionchaint_translator(vision_test_chain_);
-                break;
+        if (!HOME) {
+            setTarget(Command{});
+            return;
         }
     }
 
