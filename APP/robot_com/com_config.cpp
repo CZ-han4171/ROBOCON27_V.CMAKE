@@ -102,7 +102,7 @@ UartPort uart2_port(&huart2, DMA_USE::DMA_on, uart2_rx_dma, sizeof(uart2_rx_dma)
 osSemaphoreId_t uart2_rx_semphore = NULL;
 
 // ---------------------------
-// ------Position（USART4）---
+// ------板间通讯（USART4）---
 // ---------------------------
 void onUart4RxCb(const uint8_t *data, size_t len, void *user);
 extern UART_HandleTypeDef huart4;
@@ -536,29 +536,9 @@ void uart2RxProcessTask(void *argument) {
 
 void uart4RxProcessTask(void *argument) {
   (void)argument;
-  if (!Position_data_pub.IsValid()) {
-    return;
-  }
 
   for (;;) {
     (void)osSemaphoreAcquire(uart4_rx_semphore, osWaitForever);
 
-    UartPort::Packet packet{};
-    while (uart4_port.Read(packet)) {
-      for (uint16_t i = 0; i < packet.len; ++i) {
-        uint8_t frame_id = position.processByte(packet.data[i]);
-        if (frame_id != 0) {
-          const auto &pos_data = position.getData();
-          Position_msg.frame_id = pos_data.frame_id;
-          Position_msg.payload_length = pos_data.payload_length;
-          Position_msg.frame_count = pos_data.frame_count;
-          Position_msg.x = pos_data.x;
-          Position_msg.y = pos_data.y;
-          Position_msg.yaw = pos_data.yaw;
-          Position_msg.yaw_speed = pos_data.yaw_speed;
-          Position_data_pub.Publish(Position_msg);
-        }
-      }
-    }
   }
 }
