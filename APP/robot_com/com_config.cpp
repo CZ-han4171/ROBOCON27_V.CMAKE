@@ -488,13 +488,25 @@ void uart3SendTask(void *argument) {
   }
 }
 
+struct Uart5VisionTraceEntry {
+  uint32_t sequence;
+  uint8_t id;
+  uint8_t color;
+  bool valid;
+  float value;
+};
+
+static constexpr uint32_t kUart5VisionTraceDepth = 16;
+volatile Uart5VisionTraceEntry uart5_vision_trace[kUart5VisionTraceDepth]{};
+volatile UartStateMachine::ErrorCounter uart5_vision_rx_errors{};
+
 void uart5RxProcessTask(void *argument) {
   struct VisionWirePayload {
     float color;
     float valid;
     float value;
   };
-  
+
   (void)argument;
   for (;;) {
     if (osSemaphoreAcquire(uart5_rx_semphore, osWaitForever) != osOK)
@@ -515,10 +527,23 @@ void uart5RxProcessTask(void *argument) {
       const VisionToArmSkyandBall message{
           frame.id, static_cast<uint8_t>(color), valid == 1.0f,
           valid == 1.0f ? value : 0.0f};
-      uart5_vision_rx_count = uart5_vision_rx_count + 1U;
+      const uint32_t count = uart5_vision_rx_count;
+      auto& entry = uart5_vision_trace[count % kUart5VisionTraceDepth];
+      entry.sequence = 0U;
+      entry.id = message.id;
+      entry.color = message.color;
+      entry.valid = message.valid;
+      entry.value = message.value;
+      entry.sequence = count + 1U;
+      uart5_vision_rx_count = count + 1U;
       if (!vision_pub.Publish(message))
         uart5_vision_publish_failures = uart5_vision_publish_failures + 1U;
     });
+    const auto errors = uart5Rx.getErrorCounters();
+    uart5_vision_rx_errors.headsign_error_count = errors.headsign_error_count;
+    uart5_vision_rx_errors.length_error_count = errors.length_error_count;
+    uart5_vision_rx_errors.crc_error_count = errors.crc_error_count;
+    uart5_vision_rx_errors.tailsign_error_count = errors.tailsign_error_count;
   }
 }
 
