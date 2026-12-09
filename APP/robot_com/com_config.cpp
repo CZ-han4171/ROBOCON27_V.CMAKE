@@ -489,21 +489,24 @@ void uart3SendTask(void *argument) {
 }
 
 void uart5RxProcessTask(void *argument) {
+  struct VisionWirePayload {
+    float color;
+    float valid;
+    float value;
+  };
+  
   (void)argument;
   for (;;) {
     if (osSemaphoreAcquire(uart5_rx_semphore, osWaitForever) != osOK)
       continue;
 
     uart5Rx.processRxData([](const UartStateMachine::UART_DataFrame& frame) {
-      if (frame.id < 0x10 || frame.id > 0x12 || frame.length != 12)
+      if (frame.id < 0x10 || frame.id > 0x12 || frame.length != sizeof(VisionWirePayload))
         return;
 
-      static_assert(sizeof(float) == 4);
-      float fields[3];
-      std::memcpy(fields, frame.data, sizeof(fields));
-      const float color = fields[0];
-      const float valid = fields[1];
-      const float value = fields[2];
+      VisionWirePayload payload{};
+      std::memcpy(&payload, frame.data, sizeof(payload));
+      const auto [color, valid, value] = payload;
       if ((color != 0.0f && color != 1.0f) ||
           (valid != 0.0f && valid != 1.0f) ||
           (valid == 1.0f && !std::isfinite(value)))

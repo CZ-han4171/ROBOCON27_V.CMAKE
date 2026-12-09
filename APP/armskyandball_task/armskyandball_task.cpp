@@ -17,6 +17,7 @@ osThreadId_t VPTaskHandle;
 volatile float VPVisionValue[2][3]{};
 volatile bool VPVisionValid[2][3]{};
 volatile uint32_t VPVisionRxCount = 0;
+volatile VisionToArmSkyandBall VPVisionLatest{};
 volatile uint8_t VPVisionScanColor = 0; // 0 = blue, 1 = red
 volatile uint32_t VPVisionScanAcceptedCount = 0;
 volatile bool VPStartVisionTest = false;
@@ -108,6 +109,10 @@ void processVisionTopic(uint8_t& scan_color, Arm_SkyandBall::VisionMode mode)
             const auto field = vision.id - 0x10;
             VPVisionValue[vision.color][field] = vision.valid ? vision.value : 0.0f;
             VPVisionValid[vision.color][field] = vision.valid;
+            VPVisionLatest.id = vision.id;
+            VPVisionLatest.color = vision.color;
+            VPVisionLatest.valid = vision.valid;
+            VPVisionLatest.value = vision.value;
             VPVisionRxCount = VPVisionRxCount + 1U;
 
             if (vision.color != scan_color)

@@ -133,7 +133,9 @@ public:
         return error_counter_;
     }
 
-    void processRxData()
+    using RxFrameCallback = void (*)(const UART_DataFrame&);
+
+    void processRxData(RxFrameCallback on_frame = nullptr)
     {
         UartPort::Packet packet{};
         while (uart_port_.Read(packet)) {
@@ -249,6 +251,8 @@ public:
                             current_state_ = State::HEADSIGN_1;
                             framecount_++;
                             AssembleDataBuffer(packet_id_, data_, packet_length_);
+                            if (on_frame)
+                                on_frame(data_frame_buffer_[0]);
                         }
                         else {
                             error_counter_.tailsign_error_count++;
