@@ -90,9 +90,9 @@ void RobotDevices_Init() {
     DD_pantilt.ConfigOptions({1}, {{.isEnableWrapped = true}});
     DD_pantilt.ConfigLimit({0, 1}, {{0.0f, 180.0f * kDegToRad}, {-180.0f * kDegToRad, 180.0f * kDegToRad}});
     DL.ConfigLimit({0}, {{0.0f, 0.730f}});
-    EClaw.ConfigLimit({0}, {{0.0f, 0.3f}});
+    EClaw.ConfigLimit({0}, {{0.0f, 0.36375f}});
     arm_skyandballs_axes.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
-    arm_skyandballs_axes.ConfigLimit({0, 1, 2}, {{0.0f, 0.3f}, {0.0f, 0.04f}, {0.0f, 0.05f}});
+    arm_skyandballs_axes.ConfigLimit({0, 1, 2}, {{0.0f, 0.4f}, {0.0f, 0.05f}, {0.0f, 0.045f}});
     
     DD_pantilt.ConfigAutoHome({0}, {DDPT_pitch_home});
     DL.ConfigAutoHome({0}, {DL_home});

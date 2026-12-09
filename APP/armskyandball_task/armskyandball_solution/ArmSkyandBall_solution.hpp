@@ -19,7 +19,7 @@ class Arm_SkyandBall
 public:
     Arm_SkyandBall(DD_PanTilt& DD_pantilt,GeneralAxis<1,2> &DL, GeneralAxis<1,1>& EClaw, GeneralAxis<3,4>& arm_skyandballs_axes)
     : DD_pantilt_(DD_pantilt), DL_(DL), EClaw_(EClaw), arm_skyandballs_axes_(arm_skyandballs_axes) {}
-    enum class ActionSign : uint8_t {NONE, GRAB_SKYBLOCK, GRAB_BALL, FLIP_SKYBLOCK, TEST};
+    enum class ActionSign : uint8_t {NONE = 0, GRAB_SKYBLOCK = 1, GRAB_BALL = 2, FLIP_SKYBLOCK = 3, TEST = 4};
     enum Axis_Index : uint8_t {kEVP = 0, kML = 1, kClaw = 2, kAxisCount = 3};
     enum class State : uint8_t {IDLE, RUNNING, FINISHED, TIMEOUT};
     enum class Suction : uint8_t {ON, OFF};
@@ -288,6 +288,13 @@ public:
         }
     }
 
+    State actionState() const { return chain_state_; }
+    uint32_t actionFrame() const
+    {
+        return commandCount_ == 0 ? 0U
+            : (stepIndex_ < commandCount_ ? stepIndex_ + 1U : commandCount_);
+    }
+
     VisionMode activeVisionMode() const
     {
         if (chain_state_ != State::RUNNING || stepIndex_ >= commandCount_)
@@ -373,11 +380,11 @@ private:
 
     uint8_t commandCount_ = 0;
     std::array<Command, 5> grab_ball_chain{
-        Command{.DL_meter = 0.03f, .EClaw_meter = 0.001f, .Claw_meter = 0.020f},
-        Command{.DL_meter = 0.73f, .EClaw_meter = 0.3f, .Claw_meter = 0.020f},
-        Command{.DL_meter = 0.730f, .EClaw_meter = 0.3f, .Claw_meter = 0.043f},
-        Command{.DL_meter = 0.730f, .EClaw_meter = 0.0f, .Claw_meter = 0.043f},
-        Command{.DL_meter = 0.03f, .EClaw_meter = 0.0f, .Claw_meter = 0.020f}
+        Command{.DL_meter = 0.03f, .EClaw_meter = 0.001f, .Claw_meter = 0.020f, .Common_T_s = 6.0f},
+        Command{.DL_meter = 0.73f, .EClaw_meter = 0.3f, .Claw_meter = 0.020f, .Common_T_s = 6.0f},
+        Command{.DL_meter = 0.730f, .EClaw_meter = 0.3f, .Claw_meter = 0.043f, .Common_T_s = 2.0f},
+        Command{.DL_meter = 0.730f, .EClaw_meter = 0.0f, .Claw_meter = 0.043f, .Common_T_s = 2.0f},
+        Command{.DL_meter = 0.03f, .EClaw_meter = 0.0f, .Claw_meter = 0.020f, .Common_T_s = 2.0f}
     };
     std::array<Command, 5> grab_skyblock_chain{
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .Common_T_s = 0.3f},
@@ -393,7 +400,7 @@ private:
     };
     std::array<Command,10> flip_skyblock_chain{
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.730f, .Common_T_s = 3.0f},
-        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.730f, .EVP_meter = 0.1f, .EClaw_meter = 0.3f, .Common_T_s = 10.0f, .Timeout_s = 12.0f, .visionmode = VisionMode::SCAN,},
+        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.730f, .EVP_meter = 0.1f, .EClaw_meter = 0.3f, .Common_T_s = 10.0f, .Timeout_s = 12.0f, .visionmode = VisionMode::NONE},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.725f, .EVP_meter = 0.3f, .EClaw_meter = 0.1f, .Claw_meter = 0.043f, .Common_T_s = 3.0f, .suction_s = 2.0f, .suction = Suction::ON},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.715f, .EVP_meter = 0.3f, .EClaw_meter = 0.1f, .Claw_meter = 0.043f, .Common_T_s = 3.0f, .suction_s = 2.0f, .suction = Suction::ON},
         Command{.pitch_rad = 0.0f * M_PI / 180.0f, .DL_meter = 0.715f, .EVP_meter = 0.3f, .EClaw_meter = 0.1f, .Claw_meter = 0.043f, .Common_T_s = 3.0f, .suction_s = 2.0f, .suction = Suction::ON},

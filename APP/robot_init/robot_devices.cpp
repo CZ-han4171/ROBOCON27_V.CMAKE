@@ -66,5 +66,5 @@ GeneralAxis<1,2> DL({{{&DL_L_motor_controller, &DL_R_motor_controller}}},{(-2 * 
 GeneralAxis<3,4> arm_skyandballs_axes({{{&EVP_motor_controller}, 
                                             {&ML_L_motor_controller, &ML_R_motor_controller}, {&Claw_motor_controller}}},
                                             {2.0f / 0.036f,  
-                                             2 * M_PI / 0.09f, -2 * M_PI / 0.09f, 2.0f / 0.04375f});
+                                             2 * M_PI / 0.09f, -2 * M_PI / 0.09f, -2.0f / 0.04375f});
 Arm_SkyandBall arm_skyandball(DD_pantilt, DL, EClaw, arm_skyandballs_axes);
