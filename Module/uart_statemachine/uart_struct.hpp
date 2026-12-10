@@ -6,13 +6,13 @@ class uart_board_sample : public UartDevice{
 public:
 
     struct sample {
-        std::size_t sub;
-        std::size_t pub;
+        uint8_t sub;
+        uint8_t pub;
     };
 
     uart_board_sample(UartStateMachine& manger, uint8_t id):UartDevice(id),manger_(manger){}
 
-    void sendStruct(sample& T){
+    void sendStruct(sample T){
         manger_.sendStruct(T,id_);
     };
 

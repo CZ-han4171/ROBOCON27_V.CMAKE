@@ -108,8 +108,8 @@ osSemaphoreId_t uart2_rx_semphore = NULL;
 void onUart4RxCb(const uint8_t *data, size_t len, void *user);
 extern UART_HandleTypeDef huart4;
 
-DMA_BUFFER_ATTR static uint8_t uart4_rx_dma[128];
-DMA_BUFFER_ATTR static uint8_t uart4_tx_dma[64];
+DMA_BUFFER_ATTR static uint8_t uart4_rx_dma[512];
+DMA_BUFFER_ATTR static uint8_t uart4_tx_dma[512];
 UartPort uart4_port(&huart4, DMA_USE::DMA_on, uart4_rx_dma, sizeof(uart4_rx_dma), uart4_tx_dma,
                     sizeof(uart4_tx_dma), onUart4RxCb, nullptr);
 osSemaphoreId_t uart4_rx_semphore = NULL;
