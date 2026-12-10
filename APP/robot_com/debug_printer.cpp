@@ -30,6 +30,7 @@ uint16_t DebugPrinter::Build(char *out, uint16_t cap) {
   for (uint8_t i = 0; i < sizeof(kLabel) - 1 && idx + 1 < cap; ++i) {
     out[idx++] = kLabel[i];
   }
+  
   for (uint8_t id = 0; id < m_value_count && idx + 1 < cap; ++id) {
     if (id > 0) out[idx++] = ',';                   
     float v = m_values[id] ? *m_values[id] : 0.0f;
