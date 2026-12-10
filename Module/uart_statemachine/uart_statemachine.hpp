@@ -26,7 +26,7 @@ public:
         (void)data;
         (void)len;
     }
-private:
+
     uint8_t id_;
 };
 
@@ -100,22 +100,19 @@ public:
         return 2;
     }
 
-    UartStateMachine(UartPort& uart_port)
-    :uart_port_(uart_port) {}
-    
-    void init(Param param)
+    UartStateMachine(UartPort& uart_port, Param param)
+    :uart_port_(uart_port), param_(param) 
     {
-        param_ = param;
         ConfigCRCParam(param_.crc_kind);
     }
 
     template <typename T>
-    HAL_StatusTypeDef sendStruct(const T& msg)
+    HAL_StatusTypeDef sendStruct(const T& msg,uint8_t id)
     {   
         UART_DataFrame frame{};
         if(std::is_trivially_copyable<T>::value && sizeof(T) <= kUART_DataMaxLength)
         {
-            frame.id = T::id;
+            frame.id = id;
             frame.length = static_cast<uint8_t>(sizeof(T));
             std::memcpy(frame.data, &msg, sizeof(T));
         }

@@ -51,6 +51,7 @@
 #include "spi_can_config.hpp"
 
 #include "uart_statemachine.hpp"
+#include "uart_struct.hpp"
 
 osThreadId_t CAN1_Send_TaskHandle;
 osThreadId_t CAN2_Send_TaskHandle;
@@ -155,6 +156,12 @@ pub_motor_status motor_status_data{};
 // usb
 osSemaphoreId_t usbcdc_rx_semphore = NULL;
 ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
+
+//板间通讯
+UartStateMachine::Param Board_Communication_Param{};
+UartStateMachine Board_Communication(uart4_port, Board_Communication_Param);
+
+uart_board_sample sample (Board_Communication,0x01);
 
 uint8_t comServiceInit() {
   // can外设初始化
@@ -537,8 +544,13 @@ void uart2RxProcessTask(void *argument) {
 void uart4RxProcessTask(void *argument) {
   (void)argument;
 
+  Board_Communication.registerDevice(&sample);
+
   for (;;) {
     (void)osSemaphoreAcquire(uart4_rx_semphore, osWaitForever);
+
+    Board_Communication.processRxData();
+
 
   }
 }
