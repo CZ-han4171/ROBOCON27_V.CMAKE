@@ -27,11 +27,11 @@
 #include <math.h>
 #include <sys/types.h>
 
-PidParam M2006_P38_SpeedPid(3000.0f, 16600.0f, 0.0f, 10000.0f, 0.0f, IMCREATEMENT_OF_OUT);
+PidParam M2006_P38_SpeedPid(1600.0f, 8600.0f, 0.0f, 8000.0f, 0.0f, IMCREATEMENT_OF_OUT);
 PidParam M2006_P38_PosPid(3.0f,0.4f,0.01f,5*M_PI,0.5f*kDegToRad,NONE);
 PlanParam M2006_P38_PlanParam(M_PI,M_PI,10*M_PI);
 
-PidParam M3508_P19_SpeedPid(1600.0f, 4600.0f, 0.0f, 10000.0f, 0.0f, IMCREATEMENT_OF_OUT);
+PidParam M3508_P19_SpeedPid(1600.0f, 6600.0f, 0.0f, 15000.0f, 0.0f, IMCREATEMENT_OF_OUT);
 PidParam M3508_P19_PosPid(3.0f,0.4f,0.01f,2*M_PI,0.5f*kDegToRad,NONE);
 PlanParam M3508_P19_PlanParam(4.0f*M_PI,4.0f*M_PI,10*M_PI);
 
@@ -50,7 +50,7 @@ MitParam AutoHomeParam_rad(-M_PI,0.0f,0.0f,0.0f,1.0f);
 const GeneralAxis<1, 2>::AutoHomeParam DL_home{{-0.15f,0.0f,0.0f,0.0f,150.0f}, 0.0f};
 const GeneralAxis<1, 1>::AutoHomeParam EClaw_home{AutoHomeParam_meter, 0.0f};
 const GeneralAxis<3, 4>::AutoHomeParam arm_skyandballs_axes_home{AutoHomeParam_meter, 0.0f};
-const DD_PanTilt::AutoHomeParam DDPT_pitch_home{{M_PI,0.0f,0.0f,0.0f,1.0f}, M_PI}; 
+const DD_PanTilt::AutoHomeParam DDPT_pitch_home{{M_PI,0.0f,0.0f,0.0f,0.3f}, M_PI}; 
 
 void RobotDevices_Init() {
     // can 总线初始化
@@ -75,7 +75,8 @@ void RobotDevices_Init() {
     DL_R_motor.init();
     DL_L_motor_controller.init(M3508_P19_SpeedPid, M3508_P19_PosPid);
     DL_R_motor_controller.init(M3508_P19_SpeedPid, M3508_P19_PosPid);
-    DL.init(Control_Improvement::SPEEDPLAN, {0.2f,0.2f,0.4f}, M3508_P19_PosPid);
+    DL.init(Control_Improvement::COSPLAN, {0.35f,0.35f,0.6f},
+        { 3.5f,0.8f,0.0f,1.0f,0.001f,NONE});
 
     ML_L_motor.init();
     ML_R_motor.init();
@@ -90,9 +91,9 @@ void RobotDevices_Init() {
     DD_pantilt.ConfigOptions({1}, {{.isEnableWrapped = true}});
     DD_pantilt.ConfigLimit({0, 1}, {{0.0f, 180.0f * kDegToRad}, {-180.0f * kDegToRad, 180.0f * kDegToRad}});
     DL.ConfigLimit({0}, {{0.0f, 0.730f}});
-    EClaw.ConfigLimit({0}, {{0.0f, 0.36375f}});
+    EClaw.ConfigLimit({0}, {{0.0f, 0.4f}});
     arm_skyandballs_axes.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
-    arm_skyandballs_axes.ConfigLimit({0, 1, 2}, {{0.0f, 0.4f}, {0.0f, 0.05f}, {0.0f, 0.045f}});
+    arm_skyandballs_axes.ConfigLimit({0, 1, 2}, {{0.0f, 0.36375f}, {0.0f, 0.05f}, {0.0f, 0.045f}});
     
     DD_pantilt.ConfigAutoHome({0}, {DDPT_pitch_home});
     DL.ConfigAutoHome({0}, {DL_home});
@@ -100,7 +101,7 @@ void RobotDevices_Init() {
     arm_skyandballs_axes.ConfigAutoHome({0, 1, 2}, {arm_skyandballs_axes_home, arm_skyandballs_axes_home, arm_skyandballs_axes_home});
     
     DD_pantilt.ConfigFinishParam(0.05f, 0.05f);
-    DL.ConfigFinishParam(0.002f, 0.005f);
+    DL.ConfigFinishParam(0.005f, 0.01f);
     EClaw.ConfigFinishParam(0.002f, 0.005f);
     arm_skyandballs_axes.ConfigFinishParam(0.05f, 0.05f);
     

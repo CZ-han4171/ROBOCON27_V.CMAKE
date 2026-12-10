@@ -27,15 +27,15 @@ public:
 
     struct Command
     {
-        float pitch_rad = 180.0f;
-        float yaw_rad;
-        float DL_meter;
-        float ML_meter;
-        float EVP_meter;
-        float EClaw_meter;
-        float Claw_meter;
+        float pitch_rad = M_PI;
+        float yaw_rad = 0.0f;
+        float DL_meter = 0.0f;
+        float ML_meter = 0.0f;
+        float EVP_meter = 0.0f;
+        float EClaw_meter = 0.0f;
+        float Claw_meter = 0.0f;
         float Common_T_s = 1.0f;
-        float Timeout_s = 10.0f;
+        float Timeout_s = 3000.0f;
         float suction_s = 0.0f;
         Suction suction = Suction::OFF;
         std::optional<VisionMode> visionmode = VisionMode::NONE;
@@ -99,10 +99,11 @@ public:
     bool getVisionData(VisionData_ArmSkyandBall visiondata_armskyandball)
     {
         if((visiondata_armskyandball.isSkyBlockDetected.value_or(false) && visiondata_armskyandball.yaw_rad.has_value()) ||
-            (visiondata_armskyandball.measure_persent.has_value() && visiondata_armskyandball.yaw_rad.has_value())) 
+            visiondata_armskyandball.measure_persent.has_value())
             {
                 last_visiondata_armskyandball_ = visiondata_armskyandball_;
                 visiondata_armskyandball_ = visiondata_armskyandball;
+                trackHasMeasurement_ |= visiondata_armskyandball.measure_persent.has_value();
                 return true;
             }
         else return false;
@@ -125,16 +126,15 @@ public:
                 fabsf(*visiondata_armskyandball_.measure_persent - SkyBlockCenter_persent) <= tolerance_persent_ &&
                  visiondata_armskyandball_.yaw_rad.has_value()) &&
                  (last_visiondata_armskyandball_.measure_persent.has_value() && 
-                fabsf(*last_visiondata_armskyandball_.measure_persent - SkyBlockCenter_persent) <= tolerance_persent_ &&
-                 last_visiondata_armskyandball_.yaw_rad.has_value()))
+                fabsf(*last_visiondata_armskyandball_.measure_persent - SkyBlockCenter_persent) <= tolerance_persent_))
         {
             stop();
             EClaw_.UpdateAxisData();
             arm_skyandballs_axes_.UpdateAxisData();
             next_command.yaw_rad = *visiondata_armskyandball_.yaw_rad;
-
-            next_command.EClaw_meter = EClaw_.getAxisPos()[0] -= 0.1f;
-            next_command.EVP_meter = EClaw_.getAxisPos()[0];
+            next_command.EVP_meter = EClaw_.getAxisPos()[0] -= 0.10f;
+            next_command.EClaw_meter = EClaw_.getAxisPos()[0];
+            
             return true;
         }
         else return false;
@@ -168,11 +168,14 @@ public:
         if(ScanCounter_) noSkyBlockDetectedDuringScan_ = true;
     }
 
-    void Tracking()
+    void Tracking(float search_limit_meter)
     {
         if(!visiondata_armskyandball_.measure_persent.has_value())
         {
-            EClaw_.setAxisSpeed({0.0f});
+            EClaw_.UpdateAxisData();
+            const bool searching = !trackHasMeasurement_ &&
+                EClaw_.getAxisPos()[0] < search_limit_meter;
+            EClaw_.setAxisSpeed({searching ? 0.08f : 0.0f});
             return;
         }
         float error_persent = SkyBlockCenter_persent - *visiondata_armskyandball_.measure_persent;
@@ -198,6 +201,8 @@ public:
 
         switch (chain_state_){
             case State::IDLE:
+                    clearVisionData();
+                    trackHasMeasurement_ = false;
                     stop();
                     isStopped_ = false;
                     commands_ = commands.data();
@@ -235,7 +240,7 @@ public:
                         break;
                     }
                     else if(commands[stepIndex_].visionmode == VisionMode::SCAN) scanning(commands[stepIndex_].EClaw_meter, 0.03f, 0.005);
-                    else if(commands[stepIndex_].visionmode == VisionMode::TRACK) Tracking();
+                    else if(commands[stepIndex_].visionmode == VisionMode::TRACK) Tracking(commands[stepIndex_].EClaw_meter);
                 }    
                 else if(!isAxesFinish())
                 {
@@ -389,22 +394,22 @@ private:
     uint8_t commandCount_ = 0;
     std::array<Command, 5> grab_ball_chain{
         Command{.DL_meter = 0.03f, .EClaw_meter = 0.001f, .Claw_meter = 0.020f, .Common_T_s = 6.0f},
-        Command{.DL_meter = 0.73f, .EClaw_meter = 0.3f, .Claw_meter = 0.020f, .Common_T_s = 6.0f},
-        Command{.DL_meter = 0.730f, .EClaw_meter = 0.3f, .Claw_meter = 0.043f, .Common_T_s = 2.0f},
-        Command{.DL_meter = 0.730f, .EClaw_meter = 0.0f, .Claw_meter = 0.043f, .Common_T_s = 2.0f},
+        Command{.DL_meter = 0.60f, .EClaw_meter = 0.3f, .Claw_meter = 0.020f, .Common_T_s = 6.0f},
+        Command{.DL_meter = 0.60f, .EClaw_meter = 0.3f, .Claw_meter = 0.043f, .Common_T_s = 2.0f},
+        Command{.DL_meter = 0.60f, .EClaw_meter = 0.0f, .Claw_meter = 0.043f, .Common_T_s = 2.0f},
         Command{.DL_meter = 0.03f, .EClaw_meter = 0.0f, .Claw_meter = 0.020f, .Common_T_s = 2.0f}
     };
     std::array<Command, 5> grab_skyblock_chain{
-        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .Common_T_s = 0.3f},
-        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .EClaw_meter = 0.3f, .Common_T_s = 13.0f, .Timeout_s = 26.0f, .visionmode = VisionMode::SCAN},
-        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.01f, .Common_T_s = 3.0f, .suction_s = 2.0f, .suction = Suction::ON},
+        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.03f, .Common_T_s = 0.3f},
+        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.03f,.EClaw_meter = 0.38f, .Common_T_s = 13.0f, .visionmode = VisionMode::TRACK},
+        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.03f, .Common_T_s = 3.0f, .suction_s = 2.0f, .suction = Suction::ON},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.720f, .EVP_meter = 0.3f, .Common_T_s = 3.0f, .suction_s = 2.0f, .suction = Suction::OFF},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.03f,}
     };
     std::array<Command, 3> vision_test_chain_{
-        Command{.Common_T_s = 13.0f, .Timeout_s = 26.0f},
-        Command{.EClaw_meter = 0.20f, .Common_T_s = 13.0f, .Timeout_s = 26.0f, .visionmode = VisionMode::SCAN},
-        Command{.Common_T_s = 13.0f , .Timeout_s = 20.0f}
+        Command{.DL_meter = 0.03f, .Common_T_s = 3.0f, .Timeout_s = 26.0f},
+        Command{.DL_meter = 0.03f, .EClaw_meter = 0.38f, .Common_T_s = 13.0f, .visionmode = VisionMode::TRACK},
+        Command{.DL_meter = 0.03f, .Common_T_s = 2.0f , .Timeout_s = 20.0f}
     };
     std::array<Command,10> flip_skyblock_chain{
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.730f, .Common_T_s = 3.0f},
@@ -422,12 +427,13 @@ private:
     /*视觉接进来的信号*/
     VisionData_ArmSkyandBall visiondata_armskyandball_{};
     VisionData_ArmSkyandBall last_visiondata_armskyandball_{};
+    bool trackHasMeasurement_ = false;
     uint32_t ScanCounter_ = 0;
     bool isScanReachLimit = false;
     bool noSkyBlockDetectedDuringScan_ =false;
-    inline static float tolerance_persent_ = 0.002f;
+    inline static float tolerance_persent_ = 0.01f;
     inline static float SkyBlockCenter_persent = 0.8f;
-    PID_t tracking_pid_{.Kp = 0.02, .Ki = 0.0f, .Kd = 0.0f, .MaxOut = 0.005};
+    PID_t tracking_pid_{.Kp = 0.6, .Ki = 0.2f, .Kd = 0.0f, .MaxOut = 0.05};
     float setYaw(const Command& command)
     {
         return visiondata_armskyandball_.yaw_rad.value_or(command.yaw_rad);

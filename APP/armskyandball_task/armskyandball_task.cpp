@@ -16,9 +16,9 @@ volatile float VPVisionValue[2][3]{};
 volatile bool VPVisionValid[2][3]{};
 volatile uint32_t VPVisionRxCount = 0;
 volatile VisionToArmSkyandBall VPVisionLatest{};
-volatile uint8_t VPVisionScanColor = 0; // 0 = blue, 1 = red
+volatile uint8_t VPVisionScanColor = 1; // 0 = blue, 1 = red
 volatile uint32_t VPVisionScanAcceptedCount = 0;
-volatile bool VPStartVisionTest = false;
+volatile bool VPStartVisionTest = true;
 volatile uint32_t VPActionState = 0; // 0=IDLE, 1=RUNNING, 2=FINISHED, 3=TIMEOUT
 volatile uint32_t VPActionFrame = 0; // 1-based command index; 0=no action
 volatile uint32_t VPTimeoutFrame = 0; // Latched on timeout; cleared on next action
@@ -32,6 +32,7 @@ volatile float VPyawActual_rad = 0.0f;
 volatile float VPEVPActual_meter = 0.0f;
 volatile float VPEClawActual_meter = 0.0f;
 volatile float VPEClawActual_speed = 0.0f;
+volatile float VPEClawTarget_speed = 0.0f;
 volatile float VPMLActual_meter = 0.0f;
 volatile float VPDLActual_meter = 0.0f;
 volatile float VPDLTarget_meter = 0.0f;
@@ -51,6 +52,19 @@ volatile bool ML_L_MotorOnline = false;   // 微动抬升左
 volatile bool ML_R_MotorOnline = false;   // 微动抬升右
 volatile bool Claw_MotorOnline = false;   // 顶部夹爪
 volatile bool VPR_HOME = false;
+volatile bool VP_HOME = false;
+volatile bool DL_HOME = false;
+volatile bool EClaw_HOME = false;
+volatile bool EVP_HOME = false;
+volatile bool ML_HOME = false;
+volatile bool Claw_HOME = false;
+volatile bool ArmAxes_HOME = false;
+volatile bool All_HOME = false;
+volatile bool VP_FINISH = false;
+volatile bool DL_FINISH = false;
+volatile bool EClaw_FINISH = false;
+volatile bool ArmAxes_FINISH = false;
+volatile uint32_t VPTimeoutUnfinishedMask = 0; // VP=1, DL=2, EClaw=4, ArmAxes=8
 
 // ---------- CAN1 总线错误诊断观察量 ----------
 extern uint32_t error_state; // Canbus.cpp 中 BUS_OFF/ERROR_PASSIVE 中断记录
@@ -94,19 +108,16 @@ void processVisionTopic(uint8_t& scan_color, Arm_SkyandBall::VisionMode mode)
             const bool scan = mode == Arm_SkyandBall::VisionMode::SCAN;
             const bool track = mode == Arm_SkyandBall::VisionMode::TRACK;
             if ((!scan || vision.id != 0x11) &&
-                (!track || (vision.id != 0x11 && vision.id != 0x12)))
+                (!track || vision.id != 0x12))
                 continue;
             if (!vision.valid) {
                 arm_skyandball.clearVisionData();
                 continue;
             }
 
-            // In TRACK, only a new center measurement advances the frame history.
-            if (track && (vision.id != 0x12 || !VPVisionValid[scan_color][1]))
-                continue;
-
             Arm_SkyandBall::VisionData_ArmSkyandBall frame{};
-            frame.yaw_rad = VPVisionValue[scan_color][1] * kDegToRad;
+            if (VPVisionValid[scan_color][1])
+                frame.yaw_rad = VPVisionValue[scan_color][1] * kDegToRad;
             if (scan)
                 frame.isSkyBlockDetected = true;
             else
@@ -133,11 +144,20 @@ void VPTask(void *argument) {
             : VPRequestedAction);
         processVisionTopic(scan_color, arm_skyandball.activeVisionMode());
         const auto action_state = arm_skyandball.actionState();
+        VP_FINISH = DD_pantilt.isFinish();
+        DL_FINISH = DL.optimizer_.Getfinish();
+        EClaw_FINISH = EClaw.optimizer_.Getfinish();
+        ArmAxes_FINISH = arm_skyandballs_axes.optimizer_.Getfinish();
         VPActionState = static_cast<uint32_t>(action_state);
         VPActionFrame = arm_skyandball.actionFrame();
         if (action_state == Arm_SkyandBall::State::TIMEOUT &&
             previous_action_state != Arm_SkyandBall::State::TIMEOUT)
+        {
             VPTimeoutFrame = VPActionFrame;
+            VPTimeoutUnfinishedMask = (VP_FINISH ? 0U : 1U) |
+                (DL_FINISH ? 0U : 2U) | (EClaw_FINISH ? 0U : 4U) |
+                (ArmAxes_FINISH ? 0U : 8U);
+        }
         else if (action_state == Arm_SkyandBall::State::RUNNING &&
                  previous_action_state != Arm_SkyandBall::State::RUNNING)
             VPTimeoutFrame = 0;
@@ -150,6 +170,7 @@ void VPTask(void *argument) {
         const auto axes_pos = arm_skyandballs_axes.getAxisPos();
         VPEVPActual_meter = axes_pos[Arm_SkyandBall::kEVP];
         VPEClawActual_speed = EClaw_speed[0];
+        VPEClawTarget_speed = EClaw.Axis_traget_speed_[0];
         VPEClawActual_meter = EClaw_pos[0];
         VPMLActual_meter = axes_pos[2];
         VPDLActual_meter = DL.getAxisPos()[0];
@@ -171,6 +192,14 @@ void VPTask(void *argument) {
         ML_R_MotorOnline = !ML_R_motor.isOffline();
         Claw_MotorOnline = !Claw_motor.isOffline();
         VPR_HOME = DD_pantilt.AutoHome_complete;
+        VP_HOME = DD_pantilt.AutoHome_complete;
+        DL_HOME = DL.AutoHome_complete;
+        EClaw_HOME = EClaw.AutoHome_complete;
+        EVP_HOME = !arm_skyandballs_axes.auto_home_params_[Arm_SkyandBall::kEVP].is_auto_home;
+        ML_HOME = !arm_skyandballs_axes.auto_home_params_[Arm_SkyandBall::kML].is_auto_home;
+        Claw_HOME = !arm_skyandballs_axes.auto_home_params_[Arm_SkyandBall::kClaw].is_auto_home;
+        ArmAxes_HOME = arm_skyandballs_axes.AutoHome_complete;
+        All_HOME = VP_HOME && DL_HOME && EClaw_HOME && ArmAxes_HOME;
 
         CAN1_ECR = hfdcan1.Instance->ECR;
         CAN1_REC = (CAN1_ECR >> 8) & 0x7F;
