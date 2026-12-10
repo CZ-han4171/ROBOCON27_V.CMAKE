@@ -90,12 +90,10 @@ void RobotDevices_Init() {
     blockpicker_rad_axis.init(Control_Improvement::COSPLAN,
                               BlockPicker_Rot_PlanParam, BlockPicker_Rot_PosPid);
     blockpicker_lift_axis.ConfigLimit({0}, {{-0.095f, 0.0f}});
-    blockpicker_lift_axis.ConfigStallSpeed(0.003f);
     blockpicker_lift_axis.ConfigFinishParam(0.02f, 0.05f);
     blockpicker_lift_axis.ConfigAutoHome({0}, {{BlockPicker_Lift_HomeMit, 0.0f}});
     
     blockpicker_extend_axis.ConfigLimit({0, 1}, {{0.002f, 0.199f}, {0.002f, 0.199f}});
-    blockpicker_extend_axis.ConfigStallSpeed(0.003f);
     blockpicker_extend_axis.ConfigFinishParam(0.004f, 0.05f);
     blockpicker_extend_axis.ConfigAutoHome({0, 1},
                                            {{BlockPicker_Lin_HomeMit, 0.0f}, {BlockPicker_Lin_HomeMit, 0.0f}});
