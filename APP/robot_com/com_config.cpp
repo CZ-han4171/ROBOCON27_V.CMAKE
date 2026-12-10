@@ -50,9 +50,9 @@
 
 #include "robot_devices.hpp"
 #include "spi_can_config.hpp"
-#include "uart_statemachine.hpp"
 
 #include "uart_statemachine.hpp"
+#include "uart_struct.hpp"
 
 osThreadId_t CAN1_Send_TaskHandle;
 osThreadId_t CAN2_Send_TaskHandle;
@@ -104,7 +104,7 @@ UartPort uart2_port(&huart2, DMA_USE::DMA_on, uart2_rx_dma, sizeof(uart2_rx_dma)
 osSemaphoreId_t uart2_rx_semphore = NULL;
 
 // ---------------------------
-// ------Position（USART4）---
+// ------板间通讯（USART4）---
 // ---------------------------
 void onUart4RxCb(const uint8_t *data, size_t len, void *user);
 extern UART_HandleTypeDef huart4;
@@ -163,7 +163,7 @@ ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
 // constexpr uint8_t kExamplePayloadLength = kUART_DataMaxLength;
 // constexpr uint32_t kExampleTxDelayTicks = 2;
 // UartStateMachine uart3Tx(uart3_port);
-static UartStateMachine uart5Rx(uart5_port);
+static UartStateMachine uart5Rx(uart5_port, UartStateMachine::Param{});
 static TypedTopicPublisher<VisionToArmSkyandBall> vision_pub("arm_vision");
 volatile uint32_t uart5_vision_rx_count = 0;
 volatile uint32_t uart5_vision_publish_failures = 0;
@@ -211,6 +211,11 @@ volatile uint32_t uart5_vision_publish_failures = 0;
 //   exampleRxCount = exampleRxCount + 1;
 // }
 // }
+//板间通讯
+UartStateMachine::Param Board_Communication_Param{};
+UartStateMachine Board_Communication(uart4_port, Board_Communication_Param);
+
+uart_board_sample sample (Board_Communication,0x01);
 
 uint8_t comServiceInit() {
   // can外设初始化
@@ -253,7 +258,6 @@ uint8_t comServiceInit() {
     return 1;
   }
 
-  uart5Rx.init(UartStateMachine::Param{});
   uart5_rx_semphore = osSemaphoreNew(1, 0, NULL);
   if (uart5_rx_semphore == NULL || uart5_port.startRx() != HAL_OK) {
     return 1;
@@ -674,29 +678,14 @@ void uart2RxProcessTask(void *argument) {
 
 void uart4RxProcessTask(void *argument) {
   (void)argument;
-  if (!Position_data_pub.IsValid()) {
-    return;
-  }
+
+  Board_Communication.registerDevice(&sample);
 
   for (;;) {
     (void)osSemaphoreAcquire(uart4_rx_semphore, osWaitForever);
 
-    UartPort::Packet packet{};
-    while (uart4_port.Read(packet)) {
-      for (uint16_t i = 0; i < packet.len; ++i) {
-        uint8_t frame_id = position.processByte(packet.data[i]);
-        if (frame_id != 0) {
-          const auto &pos_data = position.getData();
-          Position_msg.frame_id = pos_data.frame_id;
-          Position_msg.payload_length = pos_data.payload_length;
-          Position_msg.frame_count = pos_data.frame_count;
-          Position_msg.x = pos_data.x;
-          Position_msg.y = pos_data.y;
-          Position_msg.yaw = pos_data.yaw;
-          Position_msg.yaw_speed = pos_data.yaw_speed;
-          Position_data_pub.Publish(Position_msg);
-        }
-      }
-    }
+    Board_Communication.processRxData();
+
+
   }
 }
