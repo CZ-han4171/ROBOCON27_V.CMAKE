@@ -46,8 +46,8 @@ TypedTopicPublisher<pub_chassis_cmd> chassis_cmd_pub("chassis_cmd");
 pub_chassis_cmd chassis_pub_cmd{};
 pub_chassis_cmd chassis_raw_cmd{};
 pub_chassis_cmd chassis_traget_cmd{};
-float chassis_linear_Acc{0.8f};
-float chassis_omega_Acc{M_PI*0.8f};
+float chassis_linear_Acc{1.5f};
+float chassis_omega_Acc{M_PI*1.2f};
 
 TypedTopicPublisher<pub_chassis_lift_cmd> chassis_lift_data_pub("chassis_lift_cmd");
 pub_chassis_lift_cmd chassis_lift_pub_cmd{};
@@ -199,7 +199,7 @@ void controlTask(void *argument) {
                 float error_omega = chassis_traget_cmd.w - chassis_pub_cmd.w;
 
                 float omega_add;
-                if(fabsf(error_omega*debug_dt) >= chassis_omega_Acc)omega_add = sign(error_omega)*chassis_omega_Acc*debug_dt;
+                if(fabsf(error_omega) >= chassis_omega_Acc*debug_dt)omega_add = sign(error_omega)*chassis_omega_Acc*debug_dt;
                 else omega_add = error_omega;
 
                 chassis_pub_cmd.w += omega_add;
