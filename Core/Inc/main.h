@@ -62,18 +62,6 @@ void Error_Handler(void);
 #define INT_CAN_EXTI_IRQn EXTI15_10_IRQn
 #define CS_CAN_Pin GPIO_PIN_11
 #define CS_CAN_GPIO_Port GPIOE
-#define PUMP_PICK_Pin GPIO_PIN_3
-#define PUMP_PICK_GPIO_Port GPIOG
-#define VALVE_CLAW_Pin GPIO_PIN_4
-#define VALVE_CLAW_GPIO_Port GPIOG
-#define GPIO_RESERVED3_Pin GPIO_PIN_5
-#define GPIO_RESERVED3_GPIO_Port GPIOG
-#define VALVE_LIFT_Pin GPIO_PIN_6
-#define VALVE_LIFT_GPIO_Port GPIOG
-#define PUMP_LIFT_Pin GPIO_PIN_7
-#define PUMP_LIFT_GPIO_Port GPIOG
-#define VALVE_PICK_Pin GPIO_PIN_8
-#define VALVE_PICK_GPIO_Port GPIOG
 
 /* USER CODE BEGIN Private defines */
 
