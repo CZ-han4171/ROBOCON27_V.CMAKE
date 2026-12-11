@@ -23,6 +23,7 @@
 #include "topic_pool.h"
 #include "topics.hpp"
 #include "robot_devices.hpp"
+#include "debug_printer.hpp"
 #include <array>
 #include <math.h>
 #include <sys/types.h>

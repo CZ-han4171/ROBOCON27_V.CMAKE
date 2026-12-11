@@ -49,7 +49,7 @@
 
 #include "robot_devices.hpp"
 #include "spi_can_config.hpp"
-
+#include "debug_printer.hpp"
 #include "uart_statemachine.hpp"
 #include "uart_struct.hpp"
 
@@ -417,11 +417,10 @@ void uart5RxProcessTask(void *argument) {
   }
 }
 
+DebugPrinter g_debug_printer;
 void DebugSerialTask(void *argument) {
   (void)argument;
   static char debug_buffer[256];
-  static char title[12];
-
   TickType_t currentTime = xTaskGetTickCount();
 
   for(;;)
@@ -433,10 +432,10 @@ void DebugSerialTask(void *argument) {
 
     motor_status_pub.Publish(motor_status_data);
 
-    int len = snprintf(debug_buffer, sizeof(debug_buffer), "%splatform: %d.%02d\n",
-                                            title,
-                                            static_cast<int>(0), (static_cast<int>(abs(0 * 100)))%100
-    );
+    uint16_t len = g_debug_printer.Build(debug_buffer, sizeof(debug_buffer));
+    if (len > 0) {
+      uart5_port.writeDma(reinterpret_cast<const uint8_t*>(debug_buffer), len);
+    }
     // int len = snprintf(debug_buffer, sizeof(debug_buffer), "platform: %d.%02d,%d.%02d,%d.%02d,%d.%02d\n",
     //                                           static_cast<int>(lift.platfrom_pos_pid_.Ref), (static_cast<int>(abs(lift.platfrom_pos_pid_.Ref * 100)))%100,
     //                                           static_cast<int>(lift.platfrom_pos_pid_.Measure), (static_cast<int>(abs(lift.platfrom_pos_pid_.Measure * 100)))%100,
@@ -446,7 +445,7 @@ void DebugSerialTask(void *argument) {
     //                                           static_cast<int>(lift.right_v_pid_.Measure), (static_cast<int>(abs(lift.right_v_pid_.Measure * 100)))%100
     // );
     // HAL_UART_Transmit_DMA(&huart5, (const uint8_t *)debug_buffer, sizeof(debug_buffer));
-    uart5_port.writeDma(reinterpret_cast<const uint8_t*>(debug_buffer), len);
+   
     vTaskDelayUntil(&currentTime, 10);//10ms发送一次
   }
 }
