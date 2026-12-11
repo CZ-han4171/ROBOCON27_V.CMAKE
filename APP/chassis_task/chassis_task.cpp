@@ -108,7 +108,8 @@ void chassisTask(void *argument) {
 
         if (chassis_cmd_sub.TryGet(&chassis_sub_cmd)) {}
         if (chassis_lift_cmd_sub.TryGet(&chassis_lift_sub_cmd)) {}
-        if (chassis_data_sub.TryGet(&chassis_data_sub_cmd)) {}
+        // if (chassis_data_sub.TryGet(&chassis_data_sub_cmd)) {}
+        chassis_data_sub_cmd = chassis_data_pub_cmd;
 
         Position_Data_solution();
 
@@ -192,8 +193,8 @@ void ChassisDataTask(void *argument) {
             }
             chassis_yaw_rad = chassis_imu_sub_msg.yaw_rad - imu_zero;
         }
-        if(position_data_sub.TryGet(&position_data_sub_cmd));
-        chassis_data_pub_cmd = position_data_sub_cmd;
+        // if(position_data_sub.TryGet(&position_data_sub_cmd));
+        chassis_data_pub_cmd = position_data_pub_cmd;
         chassis_data_pub_cmd.yaw = chassis_yaw_rad;
         chassis_data_pub.Publish(chassis_data_pub_cmd);
         vTaskDelayUntil(&currentTime, 1);
