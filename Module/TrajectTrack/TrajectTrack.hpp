@@ -1,3 +1,5 @@
+#pragma once
+
 #include "bsp_dwt.h"
 #include "chassis_types.hpp"
 #include "main.h"

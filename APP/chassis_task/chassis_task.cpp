@@ -24,6 +24,7 @@
 #include "robot_devices.hpp"
 #include "pid_controller.hpp"
 #include "TrajectTrack.hpp"
+#include "TrajectParam.hpp"
 #include "topic_pool.hpp"
 #include "topics.hpp"
 #include <array>
@@ -94,6 +95,7 @@ static inline void chassisInit() {
                                 {3.0f,0.6f,0.01f,1.5f,0.0f,NONE});
 
     TrajectTrack_solve.sendChassisdata(chassis_data_sub_cmd);
+    TrajectTrack_solve.registerTraject(0, rc27_route_379892c6::trajectory);
 }
 void Position_Data_solution();
 
@@ -126,6 +128,9 @@ void chassisTask(void *argument) {
                 break;
             }
             case ChassisMode::TrajectCtrl : {
+                TrajectTrack_solve.setTraject(0);
+                TrajectTrack_solve.update();
+                OmniChassisAxis_solve.setAxisSpeed(TrajectTrack_solve.getChassis_velocity());
                 break;
             }
             default: 

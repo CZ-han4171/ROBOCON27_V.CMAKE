@@ -21,6 +21,7 @@
 // #include "chassis_lift_solution.hpp"
 #include "usart.h"
 #include <cstddef>
+#include <cstdint>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -96,6 +97,7 @@ typedef struct {
   float vx;
   float vy;
   float w;
+  uint8_t traject_object;
 } pub_chassis_cmd;
 
 // // 发布底盘运动指令
