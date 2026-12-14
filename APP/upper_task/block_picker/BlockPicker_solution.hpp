@@ -138,16 +138,17 @@ public:
     static constexpr float kNoMove = 1.0e9f;
     static constexpr float kExtendPreset[2] = { 0.001f, 0.199f };  // m
     static constexpr float kAlignPreset[3]  = { 0.0f,  1.57f, -1.57f  };  // rad
-    static constexpr float kLiftPreset[2]   = { 0.0f,  -0.030f };  // m
-    static constexpr uint8_t kPresetLen[3] = {
+    static constexpr float kLiftPreset[2]   = { 0.0f,  -0.050f };  // m
+    static constexpr uint8_t kPresetLen[4] = {
     sizeof(kExtendPreset) / sizeof(kExtendPreset[0]),   
     sizeof(kAlignPreset)  / sizeof(kAlignPreset[0]),   
-    sizeof(kLiftPreset)   / sizeof(kLiftPreset[0]),    
+    sizeof(kLiftPreset)   / sizeof(kLiftPreset[0]),   
+    2, 
 };
     static constexpr StepDef kPickExtendTable[] = {
       //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
         {  kNoMove,  kNoMove,    kNoMove,    0.0f,      false,   0,     0,  true,  3000, false}, // 1 回中点
-        { -0.030f,   kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  2500 , false}, // 2 升降到吸取位
+        { -0.050f,   kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  2500 , false}, // 2 升降到吸取位
         {  kNoMove,  kNoMove,    kNoMove,    kNoMove,    true,   0,     0,  true,  5000, true}, // 3 伸出+转取块角
         {  kNoMove,  kNoMove,    kNoMove,    kNoMove,   false,  1,     1,  false,  300 , false}, // 4 开泵
         
@@ -156,17 +157,19 @@ public:
      static constexpr StepDef kPickBackTable[] = {
       //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
         {  0.0f,     kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  2500 , false}, // 1 升到最高
-        {  kNoMove,  0.001f,     0.001f,         0.0f,   false,  0,     0,  true,  5000 , false}, // 2 回中点 缩回
+        {  kNoMove,  kNoMove,   kNoMove,         0.0f,   false,  0,     0,  true,  5000 , false}, // 2 回中点 缩回
+        {  kNoMove,  0.001f,     0.001f,         0.0f,   false,  0,     0,  true,  5000 , false}
     };
 
     static constexpr StepDef kPlaceExtendTable[] = {
       //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
-        {  kNoMove,  kNoMove,    kNoMove,     kNoMove,    true,   0,     0,  true,  5000, true}, // 1 伸出+转取块角
-    };
+        { kNoMove, kNoMove, kNoMove, kNoMove, false, 0,0, true, 5000, true},
+        { kNoMove, kNoMove, kNoMove, kNoMove, true,  0,0, true, 5000, false}
+    };  
 
      static constexpr StepDef kPlaceBackTable[] = {
       //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
-        { -0.030f,   kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  4000, false}, // 1 升降到吸取位
+        { -0.050f,   kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  4000, false}, // 1 升降到吸取位
         {  kNoMove,  kNoMove,    kNoMove,    kNoMove,   false,  2,     2,  false,  300 , false}, // 2 关泵
         {  0.0f,     kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  2500 , false}, // 3 升到最高
         {  kNoMove,  0.001f,     0.001f,        0.0f,   false,  0,     0,  true,  5000 , false}, // 4 缩回
@@ -182,16 +185,25 @@ public:
     void ConfigPump(std::function<void(Cup, bool)> f) { pump_ctl_ = f; }
     
     void setManualTarget(uint8_t id, uint8_t cmd)
+{
+    if ((step_ != Step::kIdle && step_ != Step::kDone) || id > 3 || cmd >= kPresetLen[id])
+        return;
+
+    if (id == 0)
+        ext_pos_cmd_[kExtend1] = ext_pos_cmd_[kExtend2] = kExtendPreset[cmd];
+    else if (id == 1)
+        rot_pos_cmd_[kAlign1] = rot_pos_cmd_[kAlign2] = kAlignPreset[cmd];
+    else if (id == 2)
+        lift_pos_cmd_ = kLiftPreset[cmd];
+    else if (id == 3)
     {
-        if ((step_ != Step::kIdle && step_ != Step::kDone) || id > 2 || cmd >= kPresetLen[id])
-            return;
-        if(id == 0)  
-          ext_pos_cmd_[kExtend1] = ext_pos_cmd_[kExtend2] = kExtendPreset[cmd];
-        else if (id == 1)
-          rot_pos_cmd_[kAlign1]  = rot_pos_cmd_[kAlign2]  = kAlignPreset[cmd];
-        else if (id == 2)
-           lift_pos_cmd_ = kLiftPreset[cmd];
+        if (pump_ctl_)
+        {
+            pump_ctl_(Cup::First,  cmd == 1);
+            pump_ctl_(Cup::Second, cmd == 1);
+        }
     }
+}
 
     void start(Action action, const PickCmd &cmd)
     {

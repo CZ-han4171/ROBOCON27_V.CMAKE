@@ -54,9 +54,9 @@ PidParam  BlockPicker_Lin_PosPid(3.0f, 0.4f, 0.0f, 0.05f, 0.0005f, NONE);
 PlanParam BlockPicker_Rot_PlanParam(2.0f, 2.0f, 2.47f);
 PidParam  BlockPicker_Rot_PosPid(3.0f, 0.4f, 0.0f, 1.50f, 0.02f, NONE);
 
-MitParam BlockPicker_Lift_HomeMit(+0.15f, 0.0f, 0.0f, 0.0f, 700.0f);
-MitParam BlockPicker_Lin_HomeMit(-0.1f, 0.0f, 0.0f, 0.0f, 100.0f);
-MitParam BlockPicker_Rot_HomeMit(-1.0f, 0.0f, 0.0f, 0.0f, 0.15f);
+MitParam BlockPicker_Lift_HomeMit(+0.18f, 0.0f, 0.0f, 0.0f, 700.0f);
+MitParam BlockPicker_Lin_HomeMit(-0.1f, 0.0f, 0.0f, 0.0f, 150.0f);
+MitParam BlockPicker_Rot_HomeMit(-1.2f, 0.0f, 0.0f, 0.0f, 0.15f);
 // 吸取机构速度环
 PidParam BlockPicker_Extend_SpeedPid(3000.0f, 16600.0f, 0.0f, 10000.0f, 0.0f, IMCREATEMENT_OF_OUT);
 PidParam BlockPicker_Align_SpeedPid (1500.0f, 2500.0f, 0.0f, 10000.0f, 0.0f, IMCREATEMENT_OF_OUT);

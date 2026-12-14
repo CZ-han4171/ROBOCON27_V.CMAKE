@@ -108,12 +108,12 @@ void blockPickerTask(void *argument) {
                
                 blockpicker_lift_axis.setAxisSpeed({0.0f});
                 blockpicker_extend_axis.setAxisSpeed({0.0f, 0.0f});
-                blockpicker_rad_axis.setAxisPos({1.3535f, 1.4255f});
+                blockpicker_rad_axis.setAxisPos({1.0600f, 1.0251f});
 
                 const auto p = blockpicker_rad_axis.getAxisPos();
                 const bool arrived =
-                    fabsf(p[0] - 1.3535f) < 0.06f &&
-                    fabsf(p[1] - 1.4255f) < 0.06f;
+                    fabsf(p[0] - 1.0600f) < 0.06f &&
+                    fabsf(p[1] - 1.0251f) < 0.06f;
 
                 if (arrived || init_ms > 20000) { init_step = 2; init_ms = 0; }
             }
