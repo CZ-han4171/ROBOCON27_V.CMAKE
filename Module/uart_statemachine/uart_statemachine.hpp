@@ -4,9 +4,31 @@
 #include <type_traits>
 
 #include "UartPort.hpp"
+#include "FreeRTOS.h"
+#include "task.h"
 
 static constexpr size_t kUART_DataFrameBufferSize = 10; //缓存区的有效无重数据帧数量
 static constexpr size_t kUART_DataMaxLength = 64;       //数据帧中数据的最大长度
+
+class UartDevice
+{
+public:
+    explicit UartDevice(uint8_t id) : id_(id) {}
+    virtual ~UartDevice() = default;
+
+    virtual bool matchRx(uint8_t id) const
+    {
+        return id == id_;
+    }
+    
+    virtual void onRx(const uint8_t* data, uint8_t len)
+    {
+        (void)data;
+        (void)len;
+    }
+
+    uint8_t id_;
+};
 
 class UartStateMachine {
 public:
@@ -59,22 +81,38 @@ public:
         TAILSIGN_2
     };
 
-    UartStateMachine(UartPort& uart_port)
-    :uart_port_(uart_port) {}
-    
-    void init(Param param)
+    uint8_t registerDevice(UartDevice* device) {
+        if (device == nullptr)
+            return 1;
+
+        for (auto* item : device_) {
+            if (item == device)
+                return 0;
+        }
+
+        for (auto& item : device_) {
+            if (item == nullptr) {
+                item = device;
+                return 0;
+            }
+        }
+
+        return 2;
+    }
+
+    UartStateMachine(UartPort& uart_port, Param param)
+    :uart_port_(uart_port), param_(param) 
     {
-        param_ = param;
         ConfigCRCParam(param_.crc_kind);
     }
 
     template <typename T>
-    HAL_StatusTypeDef sendStruct(const T& msg)
+    HAL_StatusTypeDef sendStruct(const T& msg,uint8_t id)
     {   
         UART_DataFrame frame{};
         if(std::is_trivially_copyable<T>::value && sizeof(T) <= kUART_DataMaxLength)
         {
-            frame.id = T::id;
+            frame.id = id;
             frame.length = static_cast<uint8_t>(sizeof(T));
             std::memcpy(frame.data, &msg, sizeof(T));
         }
@@ -123,7 +161,7 @@ public:
         pack_data[6 + input_uart_dataframe.length] = param_.tail[0];
         pack_data[7 + input_uart_dataframe.length] = param_.tail[1];
     
-        return uart_port_.write(pack_data, 8 + input_uart_dataframe.length);
+        return uart_port_.writeDma(pack_data, 8 + input_uart_dataframe.length);
         
     }
 
@@ -249,6 +287,15 @@ public:
                             current_state_ = State::HEADSIGN_1;
                             framecount_++;
                             AssembleDataBuffer(packet_id_, data_, packet_length_);
+                            for (uint8_t i = 0; i < kMaxDevices; ++i) {
+                                if (device_[i] == nullptr)
+                                    continue;
+
+                                if (!device_[i]->matchRx(packet_id_))
+                                    continue;
+
+                                device_[i]->onRx(data_, packet_length_);
+                            }
                         }
                         else {
                             error_counter_.tailsign_error_count++;
@@ -265,55 +312,21 @@ public:
                 }
             }
         }
-    }
-
-    void AssembleDataBuffer(uint8_t packet_id, const uint8_t *data, uint8_t length)
-    {
-        UART_DataFrame frame;
-        frame.id = packet_id;
-        frame.length = length;
-        for (uint8_t i = 0; i < length; ++i) {
-            frame.data[i] = data[i];
-        }
-        uint8_t index = 0;
-
-        while(index < buffer_dataidcount_) {
-            if (data_frame_buffer_[index].id == packet_id) {
-                break;
-            }
-            ++index;
-        }
-
-        if(index == buffer_dataidcount_)
-        {
-            if(buffer_dataidcount_ < kUART_DataFrameBufferSize)
-            {
-                buffer_dataidcount_++;
-            }
-            else
-            {
-                index = kUART_DataFrameBufferSize - 1;
-            }
-        }
-
-        while(index > 0) {
-            data_frame_buffer_[index] = data_frame_buffer_[index - 1];
-            index--;
-        }
-
-        data_frame_buffer_[0] = frame;
     }   
 
     bool getDataFrameBuffer(UART_DataFrame &output, const uint8_t id)const
     {
+        taskENTER_CRITICAL();
         for(uint8_t i = 0; i < buffer_dataidcount_; ++i)
         {
             if(data_frame_buffer_[i].id == id)
-            {
+            {   
                 output = data_frame_buffer_[i];
+                taskEXIT_CRITICAL();
                 return true;
             }
         }
+        taskEXIT_CRITICAL();
         return false;
     }
 
@@ -421,6 +434,49 @@ private:
     uint8_t framecount_ = 0;
     uint8_t buffer_dataidcount_ = 0;
 
+    void AssembleDataBuffer(uint8_t packet_id, const uint8_t *data, uint8_t length)
+    {
+        taskENTER_CRITICAL();
+        UART_DataFrame frame;
+        frame.id = packet_id;
+        frame.length = length;
+        for (uint8_t i = 0; i < length; ++i) {
+            frame.data[i] = data[i];
+        }
+        uint8_t index = 0;
+
+        while(index < buffer_dataidcount_) {
+            if (data_frame_buffer_[index].id == packet_id) {
+                break;
+            }
+            ++index;
+        }
+
+        if(index == buffer_dataidcount_)
+        {
+            if(buffer_dataidcount_ < kUART_DataFrameBufferSize)
+            {
+                buffer_dataidcount_++;
+            }
+            else
+            {
+                index = kUART_DataFrameBufferSize - 1;
+            }
+        }
+
+        while(index > 0) {
+            data_frame_buffer_[index] = data_frame_buffer_[index - 1];
+            index--;
+        }
+
+        data_frame_buffer_[0] = frame;
+        taskEXIT_CRITICAL();
+    }
+
     ErrorCounter error_counter_{0, 0,
                                  0, 0};
+    
+
+    static constexpr uint8_t kMaxDevices = 24;
+    UartDevice* device_[kMaxDevices]{};
 };
