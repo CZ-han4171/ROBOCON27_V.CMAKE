@@ -153,8 +153,6 @@ pub_Position_Data Position_msg{};
 TypedTopicPublisher<pub_motor_status> motor_status_pub("motor_status");
 pub_motor_status motor_status_data{};
 
-DebugPrinter g_debug_printer;
-
 // usb
 osSemaphoreId_t usbcdc_rx_semphore = NULL;
 ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
@@ -164,6 +162,7 @@ UartStateMachine::Param Board_Communication_Param{};
 UartStateMachine Board_Communication(uart4_port, Board_Communication_Param);
 
 uart_board_sample sample (Board_Communication,0x01);
+uart_picker_cmd picker_cmd(Board_Communication, 0x02); 
 
 uint8_t comServiceInit() {
   // can外设初始化
@@ -564,7 +563,7 @@ void uart4RxProcessTask(void *argument) {
   (void)argument;
 
   Board_Communication.registerDevice(&sample);
-
+  Board_Communication.registerDevice(&picker_cmd);
   for (;;) {
     (void)osSemaphoreAcquire(uart4_rx_semphore, osWaitForever);
 
