@@ -47,9 +47,6 @@ bool UsbPort::WriteAsync(const uint8_t *data, size_t len) {
 
     offset += chunk;
   }
-
-  // 主动触发一次发送，避免只入队不下发。
-  PumpTx();
   return true;
 }
 
@@ -72,14 +69,16 @@ void UsbPort::PumpTx() {
     tx_staging_valid_ = true;
   }
 
+  tx_inflight_ = true;
   const uint8_t result = CDC_Transmit_HS(tx_staging_.data, tx_staging_.len);
   // 发送成功
   if (result == USBD_OK) {
-    tx_inflight_ = true;
     tx_staging_valid_ = false;
     stats_.tx_packets++;
     stats_.tx_bytes += tx_staging_.len;
     return;
+  }else{
+    tx_inflight_ = false;
   }
 
   if (result == USBD_BUSY) {

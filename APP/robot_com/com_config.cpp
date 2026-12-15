@@ -52,6 +52,8 @@
 #include "debug_printer.hpp"
 #include "uart_statemachine.hpp"
 #include "uart_struct.hpp"
+#include "host_comm.hpp"
+#include "host_msgs.hpp"
 
 osThreadId_t CAN1_Send_TaskHandle;
 osThreadId_t CAN2_Send_TaskHandle;
@@ -77,6 +79,14 @@ CanBus fdcan3_bus(hfdcan3);
 
 // 串口外设（回调+信号量唤醒处理线程进行解包）
 void onUsbRxCb(const uint8_t *data, size_t len, void *user);
+HostComm host_comm{};
+// VisionPose host_visionPose_data{};
+USB_VisionPose usb_VisionPose(&host_comm,&UsbPort::Instance());
+volatile uint32_t host_frame_ok{};
+osSemaphoreId_t usbcdc_rx_semphore = NULL;
+
+void onVisionPoseMsg(const uint8_t *data, uint8_t len, void *user);
+
 
 //----------------------------
 // -----rm pocket（USART3）---
@@ -154,8 +164,9 @@ TypedTopicPublisher<pub_motor_status> motor_status_pub("motor_status");
 pub_motor_status motor_status_data{};
 
 // usb
-osSemaphoreId_t usbcdc_rx_semphore = NULL;
-ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
+// ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
+// static TypedTopicPublisher<pub_vision_pose> vision_pose_pub("vision_pose");
+// static pub_vision_pose vision_pose_msg{};
 
 //板间通讯
 UartStateMachine::Param Board_Communication_Param{};
@@ -204,8 +215,11 @@ uint8_t comServiceInit() {
   if (usbcdc_rx_semphore == NULL) {
     return 1;
   }
-  ros_protocol.init();
   UsbPort::Instance().SetRxCallback(onUsbRxCb, NULL);
+  host_comm.init();
+  if(!host_comm.registerMessage(usb_VisionPose.id, sizeof(VisionPose), usb_VisionPose.onRx, &usb_VisionPose)){
+      Error_Handler();
+  };  //注册要接收的消息
   return 0;
 }
 
@@ -455,63 +469,35 @@ void usbCdcProcessTask(void *argument) {
   (void)argument;
 
   for (;;) {
-    // (void)osSemaphoreAcquire(usbcdc_rx_semphore, osWaitForever);
-
-    // UsbPort::Packet packet{};
-    // while (UsbPort::Instance().Read(packet)) {
-    //   // 逐个字节解析
-    //   for (uint16_t i = 0; i < packet.len; ++i) {
-    //     uint8_t frame_id = ros_protocol.processData(packet.data[i]);
-    //     if (frame_id != 0) {
-    //       switch (frame_id) {
-    //         case static_cast<uint8_t>(ROSProtocol::package_id::QR_CODE_BAG): {
-    //           // 发布二维码类型
-    //           const auto &qr_types = ros_protocol.getQRCodeBagData().QR_type;
-    //           qr_code_data.QR_type = qr_types;
-    //           qr_code_data_pub.Publish(qr_code_data);
-    //           //重复应答
-    //           // uint8_t rev[64] = {0};
-    //           // memcpy(rev, &ros_protocol.getQRCodeBagData(), sizeof(ros_protocol.getQRCodeBagData()));
-    //           // UsbPort::Instance().WriteAsync(rev, sizeof(ros_protocol.getQRCodeBagData()));
-    //           break;
-    //         }
-    //         default:
-    //           break;
-    //       }
-
-    //     }
-    //   }
-    // }
-    //原用于二维码显示相关，现屏蔽
-    osDelay(osWaitForever);
+    osSemaphoreAcquire(usbcdc_rx_semphore, osWaitForever);
+    UsbPort::Packet packet{};
+    while(UsbPort::Instance().Read(packet)){
+        host_comm.processBuffer(packet.data, packet.len);
+    }
+    // UsbPort::Instance().PumpTx();   //这行是用来把消息推到USB的发送队列里面的
   }
 }
 
+// void onVisionPoseMsg(const uint8_t *data, uint8_t len, void *user){
+// if(data == nullptr || len != sizeof(VisionPose)) return;
+// VisionPose::unpack(data, host_visionPose_data);
+// vision_pose_msg.x = host_visionPose_data.x;
+// vision_pose_msg.y = host_visionPose_data.y;
+// vision_pose_msg.yaw = host_visionPose_data.yaw;
+// vision_pose_msg.timestamp_ms = host_visionPose_data.timestamp_ms;
+// vision_pose_pub.Publish(vision_pose_msg);
+// host_frame_ok++;
+// }
+
+
 void usbCdcSendTask(void *argument) {
   (void)argument;
+  TickType_t currentTime = xTaskGetTickCount();
 
-  // TickType_t currentTime = xTaskGetTickCount();
-
-  // if(!qr_code_cmd_sub.IsValid()) {
-  //   return;
-  // }
-
-  // if(!qr_code_data_pub.IsValid()) {
-  //   return;
-  // }
-
-  // for (;;) {
-  //   if(qr_code_cmd_sub.TryGet(&qr_code_cmd)) {
-  //     uint8_t tx[64] = {0};
-  //     uint8_t frame_length = ros_protocol.packQRMsg(tx, qr_code_cmd.QR_type);
-  //     UsbPort::Instance().WriteAsync(tx, frame_length);
-  //   }
-  //   vTaskDelayUntil(&currentTime, 10); // 每10ms发送一次
-  // }
-  //原用于二维码显示相关，现屏蔽
   for(;;)
   {
-    osDelay(osWaitForever);
+    UsbPort::Instance().PumpTx();
+    vTaskDelayUntil(&currentTime, 1); // 每1ms执行一次发送任务
   }
 }
 
