@@ -17,6 +17,7 @@
 #include "Encoder.hpp"
 #include "main.h"
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include "optional"
 #include <type_traits>
@@ -64,10 +65,10 @@ public:
         float delat_now_start(){ return now - start; }
     };
     
-    void init(Control_Improvement improvement,PlanParam planparam,PidParam pidparam){
+    void init(Control_Improvement improvement,PlanParam planparam,PidParam pathpidparam,PidParam lateralpidparam){
         ConfigImprovement(improvement);
         ConfigPlanParam(planparam);
-        ConfigPid(pidparam);
+        ConfigPathPid(pathpidparam,lateralpidparam);
     }
 
     void Reset_is_init(){ is_init = false;}
@@ -78,10 +79,22 @@ public:
     void ConfigPlanParam(const PlanParam &plan_param){
         plan_param_ = plan_param;
     }
-    void ConfigPid(PidParam param){
-        applyPidParam(track_path_pid_,param);
+    void ConfigPathPid(PidParam path_param,PidParam lateral_pid){
+    // void ConfigPathPid(PidParam path_param){
+        applyPidParam(track_path_pid_,path_param);
         for(std::size_t i = 0; i < dimensions; ++i){
-            applyPidParam(track_lateral_pid_[i],param);
+            applyPidParam(track_lateral_pid_[i],lateral_pid);
+        }
+    }
+    void ConfigLateralPid(std::initializer_list<std::size_t> Object,
+                          std::initializer_list<PidParam> lateral_pid){
+        if (Object.size() != lateral_pid.size() || lateral_pid.size() > dimensions)return;
+        std::size_t Obiect_size = Object.size();
+        for( std::size_t i = 0 ; i < Obiect_size ; ++i){
+            std::size_t j = Object.begin()[i];
+            if(j >= dimensions)return;
+            else if( i > 0 && j <= Object.begin()[i-1]) return ;
+            applyPidParam(track_lateral_pid_[j],lateral_pid.begin()[i]) ;
         }
     }
     void ConfigFinishParam( float pos_tolerance = 0.05f, float speed_tolerance = 0.05f){
