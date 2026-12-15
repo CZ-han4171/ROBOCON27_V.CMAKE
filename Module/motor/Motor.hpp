@@ -44,6 +44,8 @@ public:
 
   // 对外接口
   void setMotorCmd(float cmd) {
+    isOffline();
+    
     if (cmd > max_cmd_)
       cmd = max_cmd_;
     if (cmd < -max_cmd_)
@@ -72,7 +74,11 @@ public:
     sum_pos_zero = raw_sum_pos_/reduction_ratio_ - reset_pos;
   }
 
-  virtual bool isOffline() { return (DWT_GetTimeline_s() - last_rx_timestamp_s > MOTOR_RX_TIMEOUT_S);}
+  virtual bool isOffline() {
+    bool is_Offline_tmp = DWT_GetTimeline_s() - last_rx_timestamp_s > MOTOR_RX_TIMEOUT_S;
+    is_Online = !is_Offline_tmp;
+    return is_Offline_tmp;
+  }
   uint32_t getRxTimestamp() const { return last_rx_timestamp_s; }
 
   // 报文时间戳
@@ -102,6 +108,8 @@ public:
   float torque_{0};      // 力矩 N*m/mA
   float temperature_{0}; // 温度 
   float current_{0}; //电流 mA
+
+  bool is_Online{0};
 
   float sum_pos_zero{0};
 };

@@ -46,8 +46,8 @@ TypedTopicPublisher<pub_chassis_cmd> chassis_cmd_pub("chassis_cmd");
 pub_chassis_cmd chassis_pub_cmd{};
 pub_chassis_cmd chassis_raw_cmd{};
 pub_chassis_cmd chassis_traget_cmd{};
-float chassis_linear_Acc{0.8f};
-float chassis_omega_Acc{M_PI*0.8f};
+float chassis_linear_Acc{1.5f};
+float chassis_omega_Acc{M_PI*1.2f};
 
 TypedTopicPublisher<pub_chassis_lift_cmd> chassis_lift_data_pub("chassis_lift_cmd");
 pub_chassis_lift_cmd chassis_lift_pub_cmd{};
@@ -92,8 +92,8 @@ LiftState state_tmp;
 // bool is_F9 = 0;
 // bool GPIOD15 = 0;
 // bool is_D15 = 0;
-Photogate front_leg_judgement(GPIOF,GPIO_PIN_9,0.03f,1);
-Photogate hind_leg_judgement(GPIOD,GPIO_PIN_15,0.03f,1);
+Photogate front_leg_judgement(GPIOG,GPIO_PIN_3,0.03f,1);
+Photogate hind_leg_judgement(GPIOG,GPIO_PIN_4,0.03f,1);
 float_t debug_dt;
 uint32_t debug_DWT_CNT;
 float watch[10];
@@ -167,10 +167,31 @@ void controlTask(void *argument) {
         {
             
             if(control_rm_cmd.swD == RM_2_POS_SW_State_t::UP){
-                chassis_pub_cmd.mode = ChassisMode::SpeedCtrl;
-                chassis_traget_cmd.vx = JoyToVelocity(control_rm_cmd.joyLVert, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
-                chassis_traget_cmd.vy = -JoyToVelocity(control_rm_cmd.joyLHori, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
-                chassis_traget_cmd.w    = -JoyToVelocity(control_rm_cmd.joyRHori, kJoyDeadZoneRight, MAX_VELOCITY_ANGULAR);
+                switch (control_rm_cmd.swB){
+                    
+                    case RM_3_POS_SW_State_t::UP : {
+                        chassis_pub_cmd.mode = ChassisMode::TrajectCtrl;
+                        chassis_pub_cmd.traject_object = 0;
+                        break;
+                    }
+                    case RM_3_POS_SW_State_t::MIDDLE : {
+                        chassis_pub_cmd.mode = ChassisMode::SpeedCtrl;
+                        chassis_traget_cmd.vx = JoyToVelocity(control_rm_cmd.joyLVert, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
+                        chassis_traget_cmd.vy = -JoyToVelocity(control_rm_cmd.joyLHori, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
+                        chassis_traget_cmd.w    = -JoyToVelocity(control_rm_cmd.joyRHori, kJoyDeadZoneRight, MAX_VELOCITY_ANGULAR);
+                        break;
+                    }
+                    case RM_3_POS_SW_State_t::DOWN : {
+                        chassis_pub_cmd.mode = ChassisMode::PosCtrl;
+                        chassis_pub_cmd.x = 1.0f;
+                        chassis_pub_cmd.y = 1.0f;
+                        chassis_pub_cmd.w = 0.0f;
+                        break;
+                    }
+                    default :
+                        break;
+                }
+                
 
             }else if(control_rm_cmd.swD == RM_2_POS_SW_State_t::DOWN){
                 chassis_pub_cmd.mode = ChassisMode::LockAngle;
@@ -199,7 +220,7 @@ void controlTask(void *argument) {
                 float error_omega = chassis_traget_cmd.w - chassis_pub_cmd.w;
 
                 float omega_add;
-                if(fabsf(error_omega*debug_dt) >= chassis_omega_Acc)omega_add = sign(error_omega)*chassis_omega_Acc*debug_dt;
+                if(fabsf(error_omega) >= chassis_omega_Acc*debug_dt)omega_add = sign(error_omega)*chassis_omega_Acc*debug_dt;
                 else omega_add = error_omega;
 
                 chassis_pub_cmd.w += omega_add;

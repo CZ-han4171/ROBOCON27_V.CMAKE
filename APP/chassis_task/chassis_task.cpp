@@ -23,6 +23,8 @@
 #include "com_config.hpp"
 #include "robot_devices.hpp"
 #include "pid_controller.hpp"
+#include "TrajectTrack.hpp"
+#include "TrajectParam.hpp"
 #include "topic_pool.hpp"
 #include "topics.hpp"
 #include <array>
@@ -71,6 +73,10 @@ OmniChassis OmniChassis_solve(Omni_Chassis,chassis_data_sub_cmd,OmniChassisParam
 OmniChassisAxis OmniChassisAxis_solve(OmniChassis_solve);
 ChassisLift ChassisLift_solve(chassis_Lift,LiftDrive,chassis_data_sub_cmd);
 
+TrajectTrack TrajectTrack_solve( {Control_Improvement::NONE},
+                                 {},
+                                 {3.3f,0.5f,0.05f,10.0f,0.01f,NONE});
+
 ControlOptimizer<1> chassis_omega_optimizer;
 PidParam track_omega{5.30f,0.3f,0.55f,MAX_VELOCITY_ANGULAR*0.75,0.01f,Integral_Limit};
 
@@ -87,6 +93,9 @@ static inline void chassisInit() {
     OmniChassisAxis_solve.init(Control_Improvement::SPEEDPLAN,
                                 {0.5f,0.6f,1.0f},
                                 {3.0f,0.6f,0.01f,1.5f,0.0f,NONE});
+
+    TrajectTrack_solve.sendChassisdata(chassis_data_sub_cmd);
+    TrajectTrack_solve.registerTraject(0, rc27_route_379892c6::trajectory);
 }
 void Position_Data_solution();
 
@@ -99,7 +108,8 @@ void chassisTask(void *argument) {
 
         if (chassis_cmd_sub.TryGet(&chassis_sub_cmd)) {}
         if (chassis_lift_cmd_sub.TryGet(&chassis_lift_sub_cmd)) {}
-        if (chassis_data_sub.TryGet(&chassis_data_sub_cmd)) {}
+        // if (chassis_data_sub.TryGet(&chassis_data_sub_cmd)) {}
+        chassis_data_sub_cmd = chassis_data_pub_cmd;
 
         Position_Data_solution();
 
@@ -116,6 +126,12 @@ void chassisTask(void *argument) {
             }
             case ChassisMode::PosCtrl : {
                 OmniChassisAxis_solve.setAxisPos({chassis_sub_cmd.x,chassis_sub_cmd.y,chassis_sub_cmd.yaw});
+                break;
+            }
+            case ChassisMode::TrajectCtrl : {
+                TrajectTrack_solve.setTraject(0);
+                TrajectTrack_solve.update();
+                OmniChassisAxis_solve.setAxisSpeed(TrajectTrack_solve.getChassis_velocity());
                 break;
             }
             default: 
@@ -177,8 +193,8 @@ void ChassisDataTask(void *argument) {
             }
             chassis_yaw_rad = chassis_imu_sub_msg.yaw_rad - imu_zero;
         }
-        if(position_data_sub.TryGet(&position_data_sub_cmd));
-        chassis_data_pub_cmd = position_data_sub_cmd;
+        // if(position_data_sub.TryGet(&position_data_sub_cmd));
+        chassis_data_pub_cmd = position_data_pub_cmd;
         chassis_data_pub_cmd.yaw = chassis_yaw_rad;
         chassis_data_pub.Publish(chassis_data_pub_cmd);
         vTaskDelayUntil(&currentTime, 1);

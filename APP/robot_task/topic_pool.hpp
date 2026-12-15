@@ -21,6 +21,7 @@
 // #include "chassis_lift_solution.hpp"
 #include "usart.h"
 #include <cstddef>
+#include <cstdint>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -79,6 +80,13 @@ typedef struct {
 } pub_imu_data;
 
 typedef struct {
+  float x;
+  float y;
+  float yaw;
+  uint32_t timestamp_ms;
+} pub_vision_pose;
+
+typedef struct {
   bool chassis_motor1;
   bool chassis_motor2;
   bool chassis_motor3;
@@ -96,6 +104,7 @@ typedef struct {
   float vx;
   float vy;
   float w;
+  uint8_t traject_object;
 } pub_chassis_cmd;
 
 // // 发布底盘运动指令

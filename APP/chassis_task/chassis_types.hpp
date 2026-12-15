@@ -37,7 +37,8 @@ struct Velocity_data{
 enum ChassisMode : size_t{
   SpeedCtrl = 0,
   PosCtrl = 1,
-  LockAngle = 2
+  LockAngle = 2,
+  TrajectCtrl = 3
 };
 
 enum LiftState : size_t{

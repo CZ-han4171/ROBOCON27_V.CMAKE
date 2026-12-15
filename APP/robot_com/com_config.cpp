@@ -49,8 +49,11 @@
 
 #include "robot_devices.hpp"
 #include "spi_can_config.hpp"
-
+#include "debug_printer.hpp"
 #include "uart_statemachine.hpp"
+#include "uart_struct.hpp"
+#include "host_comm.hpp"
+#include "host_msgs.hpp"
 
 osThreadId_t CAN1_Send_TaskHandle;
 osThreadId_t CAN2_Send_TaskHandle;
@@ -76,6 +79,14 @@ CanBus fdcan3_bus(hfdcan3);
 
 // 串口外设（回调+信号量唤醒处理线程进行解包）
 void onUsbRxCb(const uint8_t *data, size_t len, void *user);
+HostComm host_comm{};
+// VisionPose host_visionPose_data{};
+USB_VisionPose usb_VisionPose(&host_comm,&UsbPort::Instance());
+volatile uint32_t host_frame_ok{};
+osSemaphoreId_t usbcdc_rx_semphore = NULL;
+
+void onVisionPoseMsg(const uint8_t *data, uint8_t len, void *user);
+
 
 //----------------------------
 // -----rm pocket（USART3）---
@@ -102,13 +113,13 @@ UartPort uart2_port(&huart2, DMA_USE::DMA_on, uart2_rx_dma, sizeof(uart2_rx_dma)
 osSemaphoreId_t uart2_rx_semphore = NULL;
 
 // ---------------------------
-// ------Position（USART4）---
+// ------板间通讯（USART4）---
 // ---------------------------
 void onUart4RxCb(const uint8_t *data, size_t len, void *user);
 extern UART_HandleTypeDef huart4;
 
-DMA_BUFFER_ATTR static uint8_t uart4_rx_dma[128];
-DMA_BUFFER_ATTR static uint8_t uart4_tx_dma[64];
+DMA_BUFFER_ATTR static uint8_t uart4_rx_dma[512];
+DMA_BUFFER_ATTR static uint8_t uart4_tx_dma[512];
 UartPort uart4_port(&huart4, DMA_USE::DMA_on, uart4_rx_dma, sizeof(uart4_rx_dma), uart4_tx_dma,
                     sizeof(uart4_tx_dma), onUart4RxCb, nullptr);
 osSemaphoreId_t uart4_rx_semphore = NULL;
@@ -153,8 +164,15 @@ TypedTopicPublisher<pub_motor_status> motor_status_pub("motor_status");
 pub_motor_status motor_status_data{};
 
 // usb
-osSemaphoreId_t usbcdc_rx_semphore = NULL;
-ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
+// ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
+// static TypedTopicPublisher<pub_vision_pose> vision_pose_pub("vision_pose");
+// static pub_vision_pose vision_pose_msg{};
+
+//板间通讯
+UartStateMachine::Param Board_Communication_Param{};
+UartStateMachine Board_Communication(uart4_port, Board_Communication_Param);
+
+uart_board_sample sample (Board_Communication,0x01);
 
 uint8_t comServiceInit() {
   // can外设初始化
@@ -211,8 +229,11 @@ uint8_t comServiceInit() {
   if (usbcdc_rx_semphore == NULL) {
     return 1;
   }
-  ros_protocol.init();
   UsbPort::Instance().SetRxCallback(onUsbRxCb, NULL);
+  host_comm.init();
+  if(!host_comm.registerMessage(usb_VisionPose.id, sizeof(VisionPose), usb_VisionPose.onRx, &usb_VisionPose)){
+      Error_Handler();
+  };  //注册要接收的消息
   return 0;
 }
 
@@ -424,11 +445,10 @@ void uart5RxProcessTask(void *argument) {
   }
 }
 
+DebugPrinter g_debug_printer;
 void DebugSerialTask(void *argument) {
   (void)argument;
   static char debug_buffer[256];
-  static char title[12];
-
   TickType_t currentTime = xTaskGetTickCount();
 
   for(;;)
@@ -440,10 +460,10 @@ void DebugSerialTask(void *argument) {
 
     motor_status_pub.Publish(motor_status_data);
 
-    int len = snprintf(debug_buffer, sizeof(debug_buffer), "%splatform: %d.%02d\n",
-                                            title,
-                                            static_cast<int>(0), (static_cast<int>(abs(0 * 100)))%100
-    );
+    uint16_t len = g_debug_printer.Build(debug_buffer, sizeof(debug_buffer));
+    if (len > 0) {
+      uart5_port.writeDma(reinterpret_cast<const uint8_t*>(debug_buffer), len);
+    }
     // int len = snprintf(debug_buffer, sizeof(debug_buffer), "platform: %d.%02d,%d.%02d,%d.%02d,%d.%02d\n",
     //                                           static_cast<int>(lift.platfrom_pos_pid_.Ref), (static_cast<int>(abs(lift.platfrom_pos_pid_.Ref * 100)))%100,
     //                                           static_cast<int>(lift.platfrom_pos_pid_.Measure), (static_cast<int>(abs(lift.platfrom_pos_pid_.Measure * 100)))%100,
@@ -453,7 +473,7 @@ void DebugSerialTask(void *argument) {
     //                                           static_cast<int>(lift.right_v_pid_.Measure), (static_cast<int>(abs(lift.right_v_pid_.Measure * 100)))%100
     // );
     // HAL_UART_Transmit_DMA(&huart5, (const uint8_t *)debug_buffer, sizeof(debug_buffer));
-    uart5_port.writeDma(reinterpret_cast<const uint8_t*>(debug_buffer), len);
+   
     vTaskDelayUntil(&currentTime, 10);//10ms发送一次
   }
 }
@@ -463,63 +483,35 @@ void usbCdcProcessTask(void *argument) {
   (void)argument;
 
   for (;;) {
-    // (void)osSemaphoreAcquire(usbcdc_rx_semphore, osWaitForever);
-
-    // UsbPort::Packet packet{};
-    // while (UsbPort::Instance().Read(packet)) {
-    //   // 逐个字节解析
-    //   for (uint16_t i = 0; i < packet.len; ++i) {
-    //     uint8_t frame_id = ros_protocol.processData(packet.data[i]);
-    //     if (frame_id != 0) {
-    //       switch (frame_id) {
-    //         case static_cast<uint8_t>(ROSProtocol::package_id::QR_CODE_BAG): {
-    //           // 发布二维码类型
-    //           const auto &qr_types = ros_protocol.getQRCodeBagData().QR_type;
-    //           qr_code_data.QR_type = qr_types;
-    //           qr_code_data_pub.Publish(qr_code_data);
-    //           //重复应答
-    //           // uint8_t rev[64] = {0};
-    //           // memcpy(rev, &ros_protocol.getQRCodeBagData(), sizeof(ros_protocol.getQRCodeBagData()));
-    //           // UsbPort::Instance().WriteAsync(rev, sizeof(ros_protocol.getQRCodeBagData()));
-    //           break;
-    //         }
-    //         default:
-    //           break;
-    //       }
-
-    //     }
-    //   }
-    // }
-    //原用于二维码显示相关，现屏蔽
-    osDelay(osWaitForever);
+    osSemaphoreAcquire(usbcdc_rx_semphore, osWaitForever);
+    UsbPort::Packet packet{};
+    while(UsbPort::Instance().Read(packet)){
+        host_comm.processBuffer(packet.data, packet.len);
+    }
+    // UsbPort::Instance().PumpTx();   //这行是用来把消息推到USB的发送队列里面的
   }
 }
 
+// void onVisionPoseMsg(const uint8_t *data, uint8_t len, void *user){
+// if(data == nullptr || len != sizeof(VisionPose)) return;
+// VisionPose::unpack(data, host_visionPose_data);
+// vision_pose_msg.x = host_visionPose_data.x;
+// vision_pose_msg.y = host_visionPose_data.y;
+// vision_pose_msg.yaw = host_visionPose_data.yaw;
+// vision_pose_msg.timestamp_ms = host_visionPose_data.timestamp_ms;
+// vision_pose_pub.Publish(vision_pose_msg);
+// host_frame_ok++;
+// }
+
+
 void usbCdcSendTask(void *argument) {
   (void)argument;
+  TickType_t currentTime = xTaskGetTickCount();
 
-  // TickType_t currentTime = xTaskGetTickCount();
-
-  // if(!qr_code_cmd_sub.IsValid()) {
-  //   return;
-  // }
-
-  // if(!qr_code_data_pub.IsValid()) {
-  //   return;
-  // }
-
-  // for (;;) {
-  //   if(qr_code_cmd_sub.TryGet(&qr_code_cmd)) {
-  //     uint8_t tx[64] = {0};
-  //     uint8_t frame_length = ros_protocol.packQRMsg(tx, qr_code_cmd.QR_type);
-  //     UsbPort::Instance().WriteAsync(tx, frame_length);
-  //   }
-  //   vTaskDelayUntil(&currentTime, 10); // 每10ms发送一次
-  // }
-  //原用于二维码显示相关，现屏蔽
   for(;;)
   {
-    osDelay(osWaitForever);
+    UsbPort::Instance().PumpTx();
+    vTaskDelayUntil(&currentTime, 1); // 每1ms执行一次发送任务
   }
 }
 
@@ -550,29 +542,14 @@ void uart2RxProcessTask(void *argument) {
 
 void uart4RxProcessTask(void *argument) {
   (void)argument;
-  if (!Position_data_pub.IsValid()) {
-    return;
-  }
+
+  Board_Communication.registerDevice(&sample);
 
   for (;;) {
     (void)osSemaphoreAcquire(uart4_rx_semphore, osWaitForever);
 
-    UartPort::Packet packet{};
-    while (uart4_port.Read(packet)) {
-      for (uint16_t i = 0; i < packet.len; ++i) {
-        uint8_t frame_id = position.processByte(packet.data[i]);
-        if (frame_id != 0) {
-          const auto &pos_data = position.getData();
-          Position_msg.frame_id = pos_data.frame_id;
-          Position_msg.payload_length = pos_data.payload_length;
-          Position_msg.frame_count = pos_data.frame_count;
-          Position_msg.x = pos_data.x;
-          Position_msg.y = pos_data.y;
-          Position_msg.yaw = pos_data.yaw;
-          Position_msg.yaw_speed = pos_data.yaw_speed;
-          Position_data_pub.Publish(Position_msg);
-        }
-      }
-    }
+    Board_Communication.processRxData();
+
+
   }
 }
