@@ -17,7 +17,7 @@
 
 #include "UsbPort.hpp"
 #include "host_comm.hpp"
-#include "topic_pool.h"
+#include "topic_pool.hpp"
 
 // struct VisionPose {
 //     static constexpr uint8_t id = 0x01;
