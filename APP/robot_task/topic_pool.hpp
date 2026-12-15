@@ -80,6 +80,13 @@ typedef struct {
 } pub_imu_data;
 
 typedef struct {
+  float x;
+  float y;
+  float yaw;
+  uint32_t timestamp_ms;
+} pub_vision_pose;
+
+typedef struct {
   bool chassis_motor1;
   bool chassis_motor2;
   bool chassis_motor3;
