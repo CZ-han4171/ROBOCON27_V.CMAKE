@@ -214,8 +214,9 @@ public:
 
     virtual void init(Control_Improvement improvement,
                       PlanParam planparam,
-                      PidParam pidparam){
-        optimizer_.init(improvement,planparam,pidparam);
+                      PidParam pathpidparam,
+                      PidParam lateralpidparam){
+        optimizer_.init(improvement,planparam,pathpidparam,lateralpidparam);
     };
 
     virtual void UpdateAxisData() = 0;
