@@ -13,6 +13,8 @@
  */
 #pragma once
 #include "Canbus.hpp"
+#include "uart_statemachine.hpp"
+#include "uart_struct.hpp"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -53,6 +55,8 @@ extern CanBus fdcan1_bus;
 extern CanBus fdcan2_bus;
 extern CanBus fdcan3_bus;
 
+extern UartStateMachine uart5Rx;
+extern Camera arm_camera;
 #ifdef __cplusplus
 }
 #endif

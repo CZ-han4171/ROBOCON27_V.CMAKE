@@ -140,13 +140,16 @@ typedef struct {
   float common_T_s = 1.0f;
 } pub_VP_cmd;
 
-/*UART准备的结构体请放在这里*/
-
 struct VisionToArmSkyandBall {
   uint8_t id;
-  uint8_t color;
-  bool valid;
-  float value;
+  uint8_t color;   // 0=蓝 1=红
+  bool valid1;     // 面积
+  bool valid2;     // 角度
+  bool valid3;     // 中点
+  float area;
+  float angle;
+  float center;
 };
+
 
 #pragma pack(pop)

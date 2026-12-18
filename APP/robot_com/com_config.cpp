@@ -121,7 +121,7 @@ osSemaphoreId_t uart4_rx_semphore = NULL;
 void onUart5RxCb(const uint8_t *data, size_t len, void *user); //仅用于实例化不报错
 extern UART_HandleTypeDef huart5;
 
-DMA_BUFFER_ATTR static uint8_t uart5_rx_dma[64];
+DMA_BUFFER_ATTR static uint8_t uart5_rx_dma[128];
 DMA_BUFFER_ATTR static uint8_t uart5_tx_dma[512];
 UartPort uart5_port(&huart5, DMA_USE::DMA_on, uart5_rx_dma, sizeof(uart5_rx_dma), uart5_tx_dma,
                     sizeof(uart5_tx_dma), onUart5RxCb, nullptr);
@@ -163,8 +163,8 @@ ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
 // constexpr uint8_t kExamplePayloadLength = kUART_DataMaxLength;
 // constexpr uint32_t kExampleTxDelayTicks = 2;
 // UartStateMachine uart3Tx(uart3_port);
-static UartStateMachine uart5Rx(uart5_port, UartStateMachine::Param{});
-static TypedTopicPublisher<VisionToArmSkyandBall> vision_pub("arm_vision");
+UartStateMachine uart5Rx(uart5_port, UartStateMachine::Param{});
+static TypedTopicPublisher<Camera::Frame> vision_pub("arm_vision");
 volatile uint32_t uart5_vision_rx_count = 0;
 volatile uint32_t uart5_vision_publish_failures = 0;
 
@@ -492,62 +492,23 @@ void uart3SendTask(void *argument) {
   }
 }
 
-struct Uart5VisionTraceEntry {
-  uint32_t sequence;
-  uint8_t id;
-  uint8_t color;
-  bool valid;
-  float value;
-};
-
-static constexpr uint32_t kUart5VisionTraceDepth = 16;
-volatile Uart5VisionTraceEntry uart5_vision_trace[kUart5VisionTraceDepth]{};
-volatile UartStateMachine::ErrorCounter uart5_vision_rx_errors{};
+Camera arm_camera{uart5Rx, 0x13};
 
 void uart5RxProcessTask(void *argument) {
-  struct VisionWirePayload {
-    float color;
-    float valid;
-    float value;
-  };
-
   (void)argument;
+  uart5Rx.registerDevice(&arm_camera);
   for (;;) {
     if (osSemaphoreAcquire(uart5_rx_semphore, osWaitForever) != osOK)
       continue;
 
-    uart5Rx.processRxData([](const UartStateMachine::UART_DataFrame& frame) {
-      if (frame.id < 0x10 || frame.id > 0x12 || frame.length != sizeof(VisionWirePayload))
-        return;
+    uart5Rx.processRxData();
+    Camera::Frame msg{};
+    if (!arm_camera.getMessage(msg))
+      continue;
 
-      VisionWirePayload payload{};
-      std::memcpy(&payload, frame.data, sizeof(payload));
-      const auto [color, valid, value] = payload;
-      if ((color != 0.0f && color != 1.0f) ||
-          (valid != 0.0f && valid != 1.0f) ||
-          (valid == 1.0f && !std::isfinite(value)))
-        return;
-
-      const VisionToArmSkyandBall message{
-          frame.id, static_cast<uint8_t>(color), valid == 1.0f,
-          valid == 1.0f ? value : 0.0f};
-      const uint32_t count = uart5_vision_rx_count;
-      auto& entry = uart5_vision_trace[count % kUart5VisionTraceDepth];
-      entry.sequence = 0U;
-      entry.id = message.id;
-      entry.color = message.color;
-      entry.valid = message.valid;
-      entry.value = message.value;
-      entry.sequence = count + 1U;
-      uart5_vision_rx_count = count + 1U;
-      if (!vision_pub.Publish(message))
-        uart5_vision_publish_failures = uart5_vision_publish_failures + 1U;
-    });
-    const auto errors = uart5Rx.getErrorCounters();
-    uart5_vision_rx_errors.headsign_error_count = errors.headsign_error_count;
-    uart5_vision_rx_errors.length_error_count = errors.length_error_count;
-    uart5_vision_rx_errors.crc_error_count = errors.crc_error_count;
-    uart5_vision_rx_errors.tailsign_error_count = errors.tailsign_error_count;
+    ++uart5_vision_rx_count;
+    if (!vision_pub.Publish(msg))
+      ++uart5_vision_publish_failures;
   }
 }
 
