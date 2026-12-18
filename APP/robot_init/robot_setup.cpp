@@ -67,21 +67,21 @@ void RobotDevices_Init() {
     VP_R_motor.init();
     VP_L_motor_controller.init(M2006_P38_SpeedPid, DDPT_PosPid);
     VP_R_motor_controller.init(M2006_P38_SpeedPid, DDPT_PosPid);
-    DD_pantilt.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, DDPT_PosPid);
+    DD_pantilt.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, DDPT_PosPid, DDPT_PosPid);
 
     EVP_motor.init();
     EClaw_motor.init();
     EVP_motor_controller.init(M2006_P38_SpeedPid, M2006_P38_PosPid);
     EClaw_motor_controller.init({1600.0f, 8600.0f, 0.0f, 8000.0f, 0.0f, IMCREATEMENT_OF_OUT}, M2006_P38_PosPid);
     // EVP.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
-    EClaw.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
+    EClaw.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid, M2006_P38_PosPid);
 
     DL_L_motor.init();
     DL_R_motor.init();
     DL_L_motor_controller.init(M3508_P19_SpeedPid, M3508_P19_PosPid);
     DL_R_motor_controller.init(M3508_P19_SpeedPid, M3508_P19_PosPid);
-    DL.init(Control_Improvement::COSPLAN, {0.35f,0.35f,0.6f},
-        { 3.5f,0.8f,0.0f,1.0f,0.001f,NONE});
+    const PidParam dlPosPid{3.5f, 0.8f, 0.0f, 1.0f, 0.001f, NONE};
+    DL.init(Control_Improvement::COSPLAN, {0.35f, 0.35f, 0.6f}, dlPosPid, dlPosPid);
 
     ML_L_motor.init();
     ML_R_motor.init();
@@ -97,7 +97,7 @@ void RobotDevices_Init() {
     DD_pantilt.ConfigLimit({0, 1}, {{-12.0f * kDegToRad, 180.0f * kDegToRad}, {-180.0f * kDegToRad, 180.0f * kDegToRad}});
     DL.ConfigLimit({0}, {{0.0f, 0.730f}});
     EClaw.ConfigLimit({0}, {{0.0f, 0.4f}});
-    arm_skyandballs_axes.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, ArmLinear_PosPid);
+    arm_skyandballs_axes.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, ArmLinear_PosPid, ArmLinear_PosPid);
     arm_skyandballs_axes.ConfigLimit({0, 1, 2}, {{0.0f, 0.36375f}, {0.0f, 0.05f}, {0.0f, 0.045f}});
     
     DD_pantilt.ConfigAutoHome({0}, {DDPT_pitch_home});

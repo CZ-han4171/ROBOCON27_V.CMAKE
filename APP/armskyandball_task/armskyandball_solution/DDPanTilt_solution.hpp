@@ -34,12 +34,6 @@ public:
             this->ComtrollerMotorCounts_ = {kDDPTCount, 0};
     }
 
-    void init(Control_Improvement improvement,
-                      PlanParam planparam,
-                      PidParam pidparam){
-        optimizer_.init(improvement,planparam,pidparam);
-    };
-
     void UpdateAxisData() override 
     {
         this->dt = DWT_GetDeltaT(&this->DWT_CNT);
