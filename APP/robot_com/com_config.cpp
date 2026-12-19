@@ -176,17 +176,6 @@ uint8_t comServiceInit() {
   canFilterInit(&hfdcan3, FDCAN_EXTENDED_ID, FDCAN_FILTER_TO_RXFIFO1, 0, 0);
   bspCanInit(&hfdcan3);
 
-  // 样例机构 1：全向底盘（fdcan3 0x201~0x204 / 帧 0x200）
-//   fdcan3_bus.registerDevice(&chassis_motor1);
-//   fdcan3_bus.registerDevice(&chassis_motor2);
-//   fdcan3_bus.registerDevice(&chassis_motor3);
-//   fdcan3_bus.registerDevice(&chassis_motor4);
-  // 样例机构 2：底盘抬升（fdcan3 0x205~0x208 / 帧 0x1FF）
-//   fdcan3_bus.registerDevice(&chassis_lift_motor1);
-//   fdcan3_bus.registerDevice(&chassis_lift_motor2);
-//   fdcan3_bus.registerDevice(&chassis_lift_motor3);
-//   fdcan3_bus.registerDevice(&chassis_lift_motor4);
-
   // 吸取机构（fdcan2 0x202,0x205~0x208 / 帧 0x200,0x1FF）
   fdcan2_bus.registerDevice(&blockpicker_lift_motor);
   fdcan2_bus.registerDevice(&blockpicker_extend_motor1);

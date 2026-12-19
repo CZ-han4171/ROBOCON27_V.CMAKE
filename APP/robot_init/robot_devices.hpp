@@ -17,7 +17,6 @@
 #include "Axis.hpp"
 #include "Encoder.hpp"
 
-// Reference samples (disabled on this board); see robot_devices.cpp note.
 
 extern C620Motor blockpicker_lift_motor;
 extern C610Motor blockpicker_extend_motor1;

@@ -66,8 +66,6 @@ void RobotDevices_Init() {
     fdcan2_bus.init();
     fdcan3_bus.init();
 
-    // Reference sample mechanism init (disabled on this board).
-
     blockpicker_lift_motor.init();
     blockpicker_extend_motor1.init();
     blockpicker_extend_motor2.init();
