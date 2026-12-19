@@ -29,14 +29,14 @@ class Camera : public UartDevice{
 public:
     struct Data
     {
-      uint8_t id;
-      uint8_t color;
-      bool valid1;
-      bool valid2;
-      bool valid3;
-      float area;
-      float angle;
-      float center;
+        uint8_t id;
+        uint8_t color;
+        bool valid1;
+        bool valid2;
+        bool valid3;
+        float area;
+        float angle;
+        float center;
     };
 
     struct Frame {
@@ -84,4 +84,41 @@ private:
     UartStateMachine& manger_;
     bool updated_ = false;
     Frame message_{};
+};
+
+class CentralControl_ArmSkyandBall : public UartDevice{
+public:
+    struct Command
+    {
+        uint8_t id;
+        uint8_t action_sign;
+        bool isPermitted;
+    };
+
+    CentralControl_ArmSkyandBall(UartStateMachine& manager, uint8_t id)
+        : UartDevice(id), manger_(manager){}
+
+    void sendStruct(Command command) {
+        manger_.sendStruct(command, id_);
+    }
+
+    void onRx(const uint8_t* data, uint8_t len) override
+    {
+        if(!data || len != sizeof(command_)) return;
+        std::memcpy(&command_, data, sizeof(command_));
+        updated_ = true;
+    }
+
+    bool getMessage(Command& command)
+    {
+        if(!updated_) return false;
+        command = command_;
+        updated_ = false;
+        return true;
+    }
+
+private:
+    UartStateMachine& manger_;
+    bool updated_ = false;
+    Command command_{};
 };

@@ -158,59 +158,10 @@ pub_motor_status motor_status_data{};
 osSemaphoreId_t usbcdc_rx_semphore = NULL;
 ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
 
-// namespace {
-// constexpr uint8_t kExampleId = 0xA0;
-// constexpr uint8_t kExamplePayloadLength = kUART_DataMaxLength;
-// constexpr uint32_t kExampleTxDelayTicks = 2;
-// UartStateMachine uart3Tx(uart3_port);
 UartStateMachine uart5Rx(uart5_port, UartStateMachine::Param{});
-static TypedTopicPublisher<Camera::Frame> vision_pub("arm_vision");
-volatile uint32_t uart5_vision_rx_count = 0;
-volatile uint32_t uart5_vision_publish_failures = 0;
-
-// // 在调试器中观察已发送、已接收和错误计数。
-// volatile HAL_StatusTypeDef exampleTxStatus = HAL_OK;
-// volatile uint8_t exampleRxSequence = 0;
-// volatile uint32_t exampleTxOkCount = 0;
-// volatile uint32_t exampleTxErrorCount = 0;
-// volatile uint32_t exampleRxCount = 0;
-// volatile uint32_t exampleRxGapCount = 0;
-// volatile uint32_t exampleRxDuplicateCount = 0;
-// volatile uint32_t exampleRxPayloadErrorCount = 0;
-// volatile UartStateMachine::ErrorCounter exampleRxErrors{};
-
-// uint8_t examplePayloadByte(uint8_t index) {
-//   return (index == 1 || index == kExamplePayloadLength - 1) ? 0 : index;
-// }
-
-// void countExampleRxFrame(uint8_t id, const uint8_t* data, uint8_t length) {
-//   if (id != kExampleId) {
-//     return;
-//   }
-//   if (length != kExamplePayloadLength) {
-//     exampleRxPayloadErrorCount = exampleRxPayloadErrorCount + 1;
-//     return;
-//   }
-//   for (uint8_t i = 1; i < length; ++i) {
-//     if (data[i] != examplePayloadByte(i)) {
-//       exampleRxPayloadErrorCount = exampleRxPayloadErrorCount + 1;
-//       return;
-//     }
-//   }
-
-//   const uint8_t sequence = data[0];
-//   if (exampleRxCount != 0) {
-//     const uint8_t step = static_cast<uint8_t>(sequence - exampleRxSequence);
-//     if (step == 0) {
-//       exampleRxDuplicateCount = exampleRxDuplicateCount + 1;
-//     } else {
-//       exampleRxGapCount = exampleRxGapCount + step - 1;
-//     }
-//   }
-//   exampleRxSequence = sequence;
-//   exampleRxCount = exampleRxCount + 1;
-// }
-// }
+static TypedTopicPublisher<pub_arm_skyandball> pub_control_armskyandball("control_armskyandball");
+volatile uint32_t uart4_arm_rx_count = 0;
+volatile uint32_t uart4_arm_publish_failures = 0;
 //板间通讯
 UartStateMachine::Param Board_Communication_Param{};
 UartStateMachine Board_Communication(uart4_port, Board_Communication_Param);
@@ -492,23 +443,13 @@ void uart3SendTask(void *argument) {
   }
 }
 
-Camera arm_camera{uart5Rx, 0x13};
-
 void uart5RxProcessTask(void *argument) {
   (void)argument;
-  uart5Rx.registerDevice(&arm_camera);
   for (;;) {
     if (osSemaphoreAcquire(uart5_rx_semphore, osWaitForever) != osOK)
       continue;
 
     uart5Rx.processRxData();
-    Camera::Frame msg{};
-    if (!arm_camera.getMessage(msg))
-      continue;
-
-    ++uart5_vision_rx_count;
-    if (!vision_pub.Publish(msg))
-      ++uart5_vision_publish_failures;
   }
 }
 
@@ -636,16 +577,23 @@ void uart2RxProcessTask(void *argument) {
   }
 }
 
+Camera arm_camera{Board_Communication, 0x04};
+CentralControl_ArmSkyandBall centralcontrol_armskyandball(Board_Communication, 0x03);
 void uart4RxProcessTask(void *argument) {
   (void)argument;
-
-  Board_Communication.registerDevice(&sample);
-
+  Board_Communication.registerDevice(&arm_camera);
+  Board_Communication.registerDevice(&centralcontrol_armskyandball);
   for (;;) {
-    (void)osSemaphoreAcquire(uart4_rx_semphore, osWaitForever);
+    if (osSemaphoreAcquire(uart4_rx_semphore, osWaitForever) != osOK)
+      continue;
 
     Board_Communication.processRxData();
-
-
+    CentralControl_ArmSkyandBall::Command msg{};
+    if (!centralcontrol_armskyandball.getMessage(msg)) continue;
+    pub_arm_skyandball cmd{};
+    cmd.actionsign = msg.action_sign;
+    cmd.permitted = msg.isPermitted;
+    ++uart4_arm_rx_count;
+    if (!pub_control_armskyandball.Publish(cmd)) ++uart4_arm_publish_failures;
   }
 }

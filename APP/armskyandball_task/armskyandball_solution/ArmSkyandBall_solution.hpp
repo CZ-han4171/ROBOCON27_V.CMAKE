@@ -521,6 +521,7 @@ public:
             switch(Sign_)
             {
                 case ActionSign::NONE:
+                    actionchaint_translator(reset_chain_);
                     break;
                 case ActionSign::GRAB_BALL:
                     actionchaint_translator(grab_ball_chain);

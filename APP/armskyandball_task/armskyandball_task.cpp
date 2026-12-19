@@ -15,7 +15,7 @@ constexpr uint32_t kTaskPeriod_ms = 1;
 volatile float VPVisionValue[2][3]{};
 volatile bool VPVisionValid[2][3]{};
 volatile uint32_t VPVisionRxCount = 0;
-volatile VisionToArmSkyandBall VPVisionLatest{};
+// volatile VisionToArmSkyandBall VPVisionLatest{};
 volatile uint32_t VPVisionScanAcceptedCount = 0;
 volatile bool VPStartVisionTest = false;
 volatile uint32_t VPActionState = 0;    // 0=IDLE, 1=RUNNING, 2=FINISHED, 3=TIMEOUT
@@ -74,60 +74,7 @@ volatile uint32_t CAN1_RP = 0;         // 接收错误被动标志 (REC>=128 置
 volatile uint32_t CAN1_BO = 0;         // 总线关闭标志 (非0=Bus Off)
 volatile uint32_t CAN1_errorState = 0; // error_state 的镜像，方便一起采样
 
-TypedTopicSubscriber<Camera::Frame> vision_sub("arm_vision", 32);
-static TypedTopicSubscriber<pub_arm_skyandball> control_sub(kArmControlTopic, 32);
-void processVisionDataFirst()
-{
-    using Color = Arm_SkyandBall::Color;
-    static Color detected = Color::NONE;
-    Camera::Frame vision{};
-    if (!vision_sub.TryGet(&vision)) return;
-    ++VPVisionRxCount;
-    Camera::Frame next{};
-    for (unsigned i = 1; i < 32 && vision_sub.TryGet(&next); ++i) {
-        vision = next;
-        ++VPVisionRxCount;
-    }
-
-    for (unsigned i = 0; i < 2; ++i) {
-        const auto& slot = vision.slots[i];
-        VPVisionValue[i][0] = slot.area;
-        VPVisionValue[i][1] = slot.angle;
-        VPVisionValue[i][2] = slot.center;
-        VPVisionValid[i][0] = slot.valid1;
-        VPVisionValid[i][1] = slot.valid2;
-        VPVisionValid[i][2] = slot.valid3;
-    }
-
-    const auto& blue = vision.slots[0];
-    const auto& red = vision.slots[1];
-    const bool has_blue = blue.valid1 && blue.area >= tolerance_persent_ && blue.area <= 1.0f;
-    const bool has_red = red.valid1 && red.area >= tolerance_persent_ && red.area <= 1.0f;
-    if (!has_blue && !has_red) detected = Color::NONE;
-    else if (!has_red || (has_blue && blue.area > red.area)) detected = Color::BLUE;
-    else if (!has_blue || red.area > blue.area) detected = Color::RED;
-    else if (detected == Color::NONE) detected = Color::BLUE; // First tie
-
-    Arm_SkyandBall::VisionData_ArmSkyandBall frame{};
-    frame.color = detected;
-    Camera::Data selected{};
-    if (detected != Color::NONE) {
-        selected = detected == Color::BLUE ? blue : red;
-        if (selected.valid2) frame.yaw_rad = selected.angle * kDegToRad;
-        if (selected.valid3) frame.measure_persent = selected.center;
-    }
-    VPVisionLatest.id = selected.id;
-    VPVisionLatest.color = selected.color;
-    VPVisionLatest.valid1 = selected.valid1;
-    VPVisionLatest.valid2 = selected.valid2;
-    VPVisionLatest.valid3 = selected.valid3;
-    VPVisionLatest.area = selected.area;
-    VPVisionLatest.angle = selected.angle;
-    VPVisionLatest.center = selected.center;
-
-    if (arm_skyandball.getVisionData(frame))
-        ++VPVisionScanAcceptedCount;
-}
+static TypedTopicSubscriber<pub_arm_skyandball> control_sub("control_armskyandball", 2);
 
 void VPTask(void *argument) {
     arm_skyandball.init();
@@ -140,12 +87,17 @@ void VPTask(void *argument) {
         arm_skyandball.processVisionDataFirst();  // Direct UART
         pub_arm_skyandball cmd{};
         if (control_sub.TryGet(&cmd)) {
-            VPRequestedAction = cmd.actionsign;
-            if (cmd.permited != sdPressed) {
-                sdPressed = cmd.permited;
+    if(cmd.actionsign <= static_cast<uint8_t>(Arm_SkyandBall::ActionSign::GRAB_SKYBLOCK_1))
+        {
+            VPRequestedAction =
+                static_cast<Arm_SkyandBall::ActionSign>(cmd.actionsign);
+
+            if (cmd.permitted != sdPressed) {
+                sdPressed = cmd.permitted;
                 arm_skyandball.setHandleCommit(sdPressed);
             }
         }
+    }
         const bool start_vision_test = VPStartVisionTest;
         arm_skyandball.dispatchAction(start_vision_test
             ? Arm_SkyandBall::ActionSign::TEST
