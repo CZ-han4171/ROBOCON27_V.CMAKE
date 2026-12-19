@@ -39,8 +39,17 @@ osThreadId_t ControlTaskHandle;
 
 // ===== 发布者 =====
 TypedTopicSubscriber<pub_RM_Data> control_rm_sub("rm", 8);
+TypedTopicPublisher<pub_chassis_cmd> chassis_data_pub("chassis_cmd");
 pub_RM_Data control_rm_cmd{};
 pub_RM_Data control_rm_cmd_last{};
+
+pub_chassis_cmd robot_v_aim_cmd{};
+pub_chassis_cmd state_now_cmd{};
+
+// 状态机（fsm_task）输出的底盘指令
+TypedTopicSubscriber<pub_chassis_cmd> fsm_chassis_cmd_sub("fsm_chassis_cmd", 8);
+pub_chassis_cmd fsm_cmd{};
+
 //debug begin
 float_t debug_dt;
 uint32_t debug_DWT_CNT;
@@ -65,6 +74,7 @@ void controlTask(void *argument) {
     control_rm_cmd.joyRVert = kJoyCenter;
     
     controlInit();
+
     for (;;) {
 
         const TickType_t now = xTaskGetTickCount();
