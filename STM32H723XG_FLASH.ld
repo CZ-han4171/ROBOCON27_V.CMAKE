@@ -240,6 +240,17 @@ SECTIONS
   } >DTCMRAM
   PROVIDE( __non_tls_bss_start = ADDR(.bss) );
 
+  .d1_bss (NOLOAD) : ALIGN(32)
+  {
+    _sd1_bss = .;
+
+    *(.d1_bss)
+    *(.d1_bss*)
+    . = ALIGN(32);
+    
+    _ed1_bss = .;
+  } >RAM_D1
+
   /* DMA buffers must not be placed in DTCMRAM (DMA inaccessible on H7). */
   .dma_buffer (NOLOAD) : ALIGN(32)
   {

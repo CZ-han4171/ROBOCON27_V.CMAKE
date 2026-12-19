@@ -17,6 +17,7 @@
 #include "Encoder.hpp"
 #include "main.h"
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include "optional"
 #include <type_traits>
@@ -31,10 +32,10 @@
 struct PlanParam {
     float Acc;
     float Dec;
-    float w_Max;
+    float Max;
 
-    PlanParam(float Acc_in = M_PI, float Dec_in = M_PI, float w_Max_in = 10*M_PI)
-        :Acc(Acc_in), Dec(Dec_in), w_Max(w_Max_in){}
+    PlanParam(float Acc_in = M_PI, float Dec_in = M_PI, float Max_in = 10*M_PI)
+        :Acc(Acc_in), Dec(Dec_in), Max(Max_in){}
 };
 enum class Control_Improvement{
     NONE,
@@ -56,6 +57,7 @@ public:
         float T{0};
         float t{0};
         bool auto_calculate_T = true;
+        bool is_T_Input = false;
 
         float delat_traj(){ return traget - start; }
         float delat_now(){ return traget - now; }
@@ -63,10 +65,10 @@ public:
         float delat_now_start(){ return now - start; }
     };
     
-    void init(Control_Improvement improvement,PlanParam planparam,PidParam pidparam){
+    void init(Control_Improvement improvement,PlanParam planparam,PidParam pathpidparam,PidParam lateralpidparam){
         ConfigImprovement(improvement);
         ConfigPlanParam(planparam);
-        ConfigPid(pidparam);
+        ConfigPathPid(pathpidparam,lateralpidparam);
     }
 
     void Reset_is_init(){ is_init = false;}
@@ -77,10 +79,22 @@ public:
     void ConfigPlanParam(const PlanParam &plan_param){
         plan_param_ = plan_param;
     }
-    void ConfigPid(PidParam param){
-        applyPidParam(track_path_pid_,param);
+    void ConfigPathPid(PidParam path_param,PidParam lateral_pid){
+    // void ConfigPathPid(PidParam path_param){
+        applyPidParam(track_path_pid_,path_param);
         for(std::size_t i = 0; i < dimensions; ++i){
-            applyPidParam(track_lateral_pid_[i],param);
+            applyPidParam(track_lateral_pid_[i],lateral_pid);
+        }
+    }
+    void ConfigLateralPid(std::initializer_list<std::size_t> Object,
+                          std::initializer_list<PidParam> lateral_pid){
+        if (Object.size() != lateral_pid.size() || lateral_pid.size() > dimensions)return;
+        std::size_t Obiect_size = Object.size();
+        for( std::size_t i = 0 ; i < Obiect_size ; ++i){
+            std::size_t j = Object.begin()[i];
+            if(j >= dimensions)return;
+            else if( i > 0 && j <= Object.begin()[i-1]) return ;
+            applyPidParam(track_lateral_pid_[j],lateral_pid.begin()[i]) ;
         }
     }
     void ConfigFinishParam( float pos_tolerance = 0.05f, float speed_tolerance = 0.05f){
@@ -148,13 +162,15 @@ public:
             if(component_max < 0.0001f) ration = 1.0f;
             path_param_.Acc = plan_param_.Acc * ration;
             path_param_.Dec = plan_param_.Dec * ration;
-            path_param_.w_Max = plan_param_.w_Max * ration;
+            path_param_.Max = plan_param_.Max * ration;
 
             if(T.has_value()){
                 traj_param_magnitude_.auto_calculate_T = false;
+                traj_param_magnitude_.is_T_Input = true;
                 traj_param_magnitude_.T = *T;
             }else {
                 traj_param_magnitude_.auto_calculate_T = true;
+                traj_param_magnitude_.is_T_Input = false;
             }
 
             traj_param_magnitude_last_ = traj_param_magnitude_;
@@ -253,23 +269,25 @@ private:
         return output_pid;
     }
     float PlanSpeedSolution(float &output_ff, float &output_pid, TrajectParam &traj_param){
+        if(traj_param.auto_calculate_T);
+
         float previous_speed = output_ff;
         // float delat_ref = traget_pos - pos_ref;
-        float w_Acc = output_ff + sign(traj_param.delat_ref())*path_param_.Acc*dt;
-        float w_Dec = sign(traj_param.delat_ref())*sqrt(2.0f*path_param_.Dec*fabs(traj_param.delat_ref()));
-        if(path_param_.w_Max < fabs(w_Acc) && path_param_.w_Max < fabs(w_Dec)){
-            output_ff = sign(traj_param.delat_ref())*path_param_.w_Max;
-        }else if(fabs(w_Acc) > fabs(w_Dec) && sign(w_Acc)==sign(w_Dec)){
-            output_ff = w_Dec;
+        float Acc = output_ff + sign(traj_param.delat_ref())*path_param_.Acc*dt;
+        float Dec = sign(traj_param.delat_ref())*sqrt(2.0f*path_param_.Dec*fabs(traj_param.delat_ref()));
+        if(path_param_.Max < fabs(Acc) && path_param_.Max < fabs(Dec)){
+            output_ff = sign(traj_param.delat_ref())*path_param_.Max;
+        }else if(fabs(Acc) > fabs(Dec) && sign(Acc)==sign(Dec)){
+            output_ff = Dec;
         }else {
-            output_ff = w_Acc;
+            output_ff = Acc;
         };
         traj_param.ref += 0.5f * (previous_speed + output_ff) * dt;
         output_pid = PID_Calculate(&track_path_pid_,traj_param.now,traj_param.ref);
         return output_ff + output_pid;
     }
     float CosSpeedSolution(float &output_ff, float &output_pid, TrajectParam &traj_param){
-        if(traj_param.auto_calculate_T)traj_param.T = fabs(traj_param.delat_traj()*M_PI*sinf(M_PI*0.5f)/(2.0f*path_param_.w_Max));
+        if(!traj_param.is_T_Input)traj_param.T = fabs(traj_param.delat_traj()*M_PI*sinf(M_PI*0.5f)/(2.0f*path_param_.Max));
     
         float s_now = traj_param.delat_now()/traj_param.delat_traj();
         s_now = ( s_now > 1.0f ) ? 1.0f : s_now ;
@@ -284,7 +302,7 @@ private:
         return output_ff + output_pid;
     }
     float QuinticPolynomialSpeedSolution(float &output_ff, float &output_pid, TrajectParam &traj_param){
-        if(traj_param.auto_calculate_T)traj_param.T = fabs(traj_param.delat_traj()*( 30.0f*0.5f*0.5f - 60.0f*0.5f*0.5f*0.5f + 30.0f*0.5f*0.5f*0.5f*0.5f )/path_param_.w_Max);
+        if(!traj_param.is_T_Input)traj_param.T = fabs(traj_param.delat_traj()*( 30.0f*0.5f*0.5f - 60.0f*0.5f*0.5f*0.5f + 30.0f*0.5f*0.5f*0.5f*0.5f )/path_param_.Max);
  
         float s_now = traj_param.delat_now()/traj_param.delat_traj();
         s_now = ( s_now > 1.0f ) ? 1.0f : s_now ;

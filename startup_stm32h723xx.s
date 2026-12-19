@@ -112,6 +112,20 @@ LoopFillZerobss:
   cmp r2, r4
   bcc FillZerobss
 
+/* Zero fill the D1 BSS segment */
+  ldr r2, =_sd1_bss
+  ldr r4, =_ed1_bss
+  movs r3, #0
+
+LoopFillD1Bss:
+  cmp r2, r4
+  bcs DoneFillD1Bss
+  str r3, [r2]
+  adds r2, r2, #4
+  b LoopFillD1Bss
+
+DoneFillD1Bss:
+
 /* Call static constructors */
     bl __libc_init_array
 /* Call the application's entry point.*/

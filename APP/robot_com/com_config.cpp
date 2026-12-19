@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file com_config.cpp
  * @author Keten (2863861004@qq.com) lxlx
  * @brief 全局通信配置，包含can设备、串口设备、协议解析等
@@ -48,10 +48,16 @@
 #include <stdio.h>
 
 #include "robot_devices.hpp"
+#include "spi_can_config.hpp"
+#include "debug_printer.hpp"
+#include "uart_statemachine.hpp"
+#include "uart_struct.hpp"
 
 osThreadId_t CAN1_Send_TaskHandle;
 osThreadId_t CAN2_Send_TaskHandle;
 osThreadId_t CAN3_Send_TaskHandle;
+osThreadId_t CAN4_Send_TaskHandle;
+osThreadId_t CAN4_Bus_TaskHandle;
 osThreadId_t uart2ProcessTaskHandle;
 osThreadId_t uart3ProcessTaskHandle;
 osThreadId_t uart3SendTaskHandle;
@@ -68,55 +74,6 @@ extern FDCAN_HandleTypeDef hfdcan3;
 CanBus fdcan1_bus(hfdcan1);
 CanBus fdcan2_bus(hfdcan2);
 CanBus fdcan3_bus(hfdcan3);
-
-// can设备
-
-// //舵轮底盘设备
-// VESCMotor U8_motor1(&fdcan1_bus, 0x965, true, 101, true);
-// VESCMotor U8_motor2(&fdcan1_bus, 0x966, true, 102, true);
-// VESCMotor U8_motor3(&fdcan1_bus, 0x967, true, 103, true);
-// VESCMotor U8_motor4(&fdcan1_bus, 0x968, true, 104, true);
-// BRT38B Encoder_1(&fdcan2_bus, 0x01, false, 0x01, false);
-// BRT38B Encoder_2(&fdcan2_bus, 0x02, false, 0x02, false);
-// BRT38B Encoder_3(&fdcan2_bus, 0x03, false, 0x03, false);
-// BRT38B Encoder_4(&fdcan2_bus, 0x04, false, 0x04, false);
-// C610Motor DJI2006_motor1(&fdcan2_bus, 0x205, false, 0x1FF, false);
-// C610Motor DJI2006_motor2(&fdcan2_bus, 0x206, false, 0x1FF, false);
-// C610Motor DJI2006_motor3(&fdcan2_bus, 0x207, false, 0x1FF, false);
-// C610Motor DJI2006_motor4(&fdcan2_bus, 0x208, false, 0x1FF, false);
-
-// VESCMotorController U8_controller1(U8_motor1);
-// VESCMotorController U8_controller2(U8_motor2);
-// VESCMotorController U8_controller3(U8_motor3);
-// VESCMotorController U8_controller4(U8_motor4);
-// DJIMotorController DJI2006_controller1(DJI2006_motor1);
-// DJIMotorController DJI2006_controller2(DJI2006_motor2);
-// DJIMotorController DJI2006_controller3(DJI2006_motor3);
-// DJIMotorController DJI2006_controller4(DJI2006_motor4);
-
-// RotaryAxis SwerveDrive1(U8_controller1,4.0f);
-// RotaryAxis SwerveDrive2(U8_controller2,4.0f);
-// RotaryAxis SwerveDrive3(U8_controller3,4.0f);
-// RotaryAxis SwerveDrive4(U8_controller4,4.0f);
-// RotaryAxis SwerveSteer1(DJI2006_controller1,-112.0f/19.0f,4.0f);
-// RotaryAxis SwerveSteer2(DJI2006_controller2,-112.0f/19.0f,4.0f);
-// RotaryAxis SwerveSteer3(DJI2006_controller3,-112.0f/19.0f,4.0f);
-// RotaryAxis SwerveSteer4(DJI2006_controller4,-112.0f/19.0f,4.0f);
-
-
-// // 全向轮底盘设备
-// C620Motor chassis_motor1(&fdcan3_bus, 0x201, 0, 0x200, 0);
-// C620Motor chassis_motor2(&fdcan3_bus, 0x202, 0, 0x200, 0);
-// C620Motor chassis_motor3(&fdcan3_bus, 0x203, 0, 0x200, 0);
-// C620Motor chassis_motor4(&fdcan3_bus, 0x204, 0, 0x200, 0);
-
-// //上层电机
-// DM4310Motor arm4310_motor(&fdcan2_bus, 0x301, 0, 0x01, 0,DM4310Motor::PosWithSpeed);
-
-// C620Motor arm3508_motor(&fdcan3_bus, 0x206, 0, 0x1FF, 0);
-// DJIMotorController arm3508_controller(arm3508_motor);
-// RotaryAxis arm3508_Axis(arm3508_controller, 1.0f);
-
 
 // 串口外设（回调+信号量唤醒处理线程进行解包）
 void onUsbRxCb(const uint8_t *data, size_t len, void *user);
@@ -146,13 +103,13 @@ UartPort uart2_port(&huart2, DMA_USE::DMA_on, uart2_rx_dma, sizeof(uart2_rx_dma)
 osSemaphoreId_t uart2_rx_semphore = NULL;
 
 // ---------------------------
-// ------Position（USART4）---
+// ------板间通讯（USART4）---
 // ---------------------------
 void onUart4RxCb(const uint8_t *data, size_t len, void *user);
 extern UART_HandleTypeDef huart4;
 
-DMA_BUFFER_ATTR static uint8_t uart4_rx_dma[128];
-DMA_BUFFER_ATTR static uint8_t uart4_tx_dma[64];
+DMA_BUFFER_ATTR static uint8_t uart4_rx_dma[512];
+DMA_BUFFER_ATTR static uint8_t uart4_tx_dma[512];
 UartPort uart4_port(&huart4, DMA_USE::DMA_on, uart4_rx_dma, sizeof(uart4_rx_dma), uart4_tx_dma,
                     sizeof(uart4_tx_dma), onUart4RxCb, nullptr);
 osSemaphoreId_t uart4_rx_semphore = NULL;
@@ -199,6 +156,12 @@ pub_motor_status motor_status_data{};
 // usb
 osSemaphoreId_t usbcdc_rx_semphore = NULL;
 ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
+
+//板间通讯
+UartStateMachine::Param Board_Communication_Param{};
+UartStateMachine Board_Communication(uart4_port, Board_Communication_Param);
+
+uart_board_sample sample (Board_Communication,0x01);
 
 uint8_t comServiceInit() {
   // can外设初始化
@@ -454,11 +417,10 @@ void uart5RxProcessTask(void *argument) {
   }
 }
 
+DebugPrinter g_debug_printer;
 void DebugSerialTask(void *argument) {
   (void)argument;
   static char debug_buffer[256];
-  static char title[12];
-
   TickType_t currentTime = xTaskGetTickCount();
 
   for(;;)
@@ -470,10 +432,10 @@ void DebugSerialTask(void *argument) {
 
     motor_status_pub.Publish(motor_status_data);
 
-    int len = snprintf(debug_buffer, sizeof(debug_buffer), "%splatform: %d.%02d\n",
-                                            title,
-                                            static_cast<int>(0), (static_cast<int>(abs(0 * 100)))%100
-    );
+    uint16_t len = g_debug_printer.Build(debug_buffer, sizeof(debug_buffer));
+    if (len > 0) {
+      uart5_port.writeDma(reinterpret_cast<const uint8_t*>(debug_buffer), len);
+    }
     // int len = snprintf(debug_buffer, sizeof(debug_buffer), "platform: %d.%02d,%d.%02d,%d.%02d,%d.%02d\n",
     //                                           static_cast<int>(lift.platfrom_pos_pid_.Ref), (static_cast<int>(abs(lift.platfrom_pos_pid_.Ref * 100)))%100,
     //                                           static_cast<int>(lift.platfrom_pos_pid_.Measure), (static_cast<int>(abs(lift.platfrom_pos_pid_.Measure * 100)))%100,
@@ -483,7 +445,7 @@ void DebugSerialTask(void *argument) {
     //                                           static_cast<int>(lift.right_v_pid_.Measure), (static_cast<int>(abs(lift.right_v_pid_.Measure * 100)))%100
     // );
     // HAL_UART_Transmit_DMA(&huart5, (const uint8_t *)debug_buffer, sizeof(debug_buffer));
-    uart5_port.writeDma(reinterpret_cast<const uint8_t*>(debug_buffer), len);
+   
     vTaskDelayUntil(&currentTime, 10);//10ms发送一次
   }
 }
@@ -580,29 +542,14 @@ void uart2RxProcessTask(void *argument) {
 
 void uart4RxProcessTask(void *argument) {
   (void)argument;
-  if (!Position_data_pub.IsValid()) {
-    return;
-  }
+
+  Board_Communication.registerDevice(&sample);
 
   for (;;) {
     (void)osSemaphoreAcquire(uart4_rx_semphore, osWaitForever);
 
-    UartPort::Packet packet{};
-    while (uart4_port.Read(packet)) {
-      for (uint16_t i = 0; i < packet.len; ++i) {
-        uint8_t frame_id = position.processByte(packet.data[i]);
-        if (frame_id != 0) {
-          const auto &pos_data = position.getData();
-          Position_msg.frame_id = pos_data.frame_id;
-          Position_msg.payload_length = pos_data.payload_length;
-          Position_msg.frame_count = pos_data.frame_count;
-          Position_msg.x = pos_data.x;
-          Position_msg.y = pos_data.y;
-          Position_msg.yaw = pos_data.yaw;
-          Position_msg.yaw_speed = pos_data.yaw_speed;
-          Position_data_pub.Publish(Position_msg);
-        }
-      }
-    }
+    Board_Communication.processRxData();
+
+
   }
 }

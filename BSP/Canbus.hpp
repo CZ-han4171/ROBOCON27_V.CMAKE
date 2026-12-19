@@ -27,6 +27,19 @@ void canFilterInit(FDCAN_HandleTypeDef *hcan, uint32_t idType, uint32_t fifo,
 
 void bspCanInit(FDCAN_HandleTypeDef *hcan);
 
+/**
+ * @brief bus-off 自动恢复服务（在任意任务里周期调用，1 kHz 的 controlTask 即可）
+ *
+ * M_CAN 进入 bus-off 后会自己把 CCCR.INIT 置 1 停机，软件不重新 Start 这一路就
+ * 永久离线 —— 既发不出帧，也**不会给同总线的其它节点回 ACK**。
+ * 典型踩坑：总线上一开始没有第二个节点（电机还没上电），开机 1 kHz 发指令
+ * 几毫秒就把 TEC 冲到 255 → bus-off 锁死，之后哪怕接上对端也永远收不到帧。
+ *
+ * @note 只读一个标志位，没事件时开销可以忽略；实际复位在任务上下文做，
+ *       因为 HAL_FDCAN_Start() 内部有等 tick 的超时循环，放 ISR 里有死等风险。
+ */
+void bspCanBusOffService(void);
+
 class CanBus;
 
 /**
