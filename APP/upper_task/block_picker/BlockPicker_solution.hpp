@@ -139,11 +139,25 @@ public:
     static constexpr float kExtendPreset[2] = { 0.001f, 0.199f };  // m
     static constexpr float kAlignPreset[3]  = { 0.0f,  1.57f, -1.57f  };  // rad
     static constexpr float kLiftPreset[2]   = { 0.0f,  -0.050f };  // m
-    static constexpr uint8_t kPresetLen[4] = {
+    struct ActionPreset
+    {
+        Action action;
+        float angle_rad;
+    };
+    static constexpr ActionPreset kActionPreset[6] = {
+        {Action::kPickExtend, 1.57f},   
+        {Action::kPickExtend, -1.57f}, 
+        {Action::kPlaceExtend, 1.57f},  
+        {Action::kPlaceExtend, -1.57f}, 
+        {Action::kPickBack, 0.0f},     
+        {Action::kPlaceBack, 0.0f},    
+    };
+    static constexpr uint8_t kPresetLen[5] = {
     sizeof(kExtendPreset) / sizeof(kExtendPreset[0]),   
     sizeof(kAlignPreset)  / sizeof(kAlignPreset[0]),   
     sizeof(kLiftPreset)   / sizeof(kLiftPreset[0]),   
     2, 
+    6,
 };
     static constexpr StepDef kPickExtendTable[] = {
       //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
@@ -186,7 +200,7 @@ public:
     
     void setManualTarget(uint8_t id, uint8_t cmd)
 {
-    if ((step_ != Step::kIdle && step_ != Step::kDone) || id > 3 || cmd >= kPresetLen[id])
+    if ((step_ != Step::kIdle && step_ != Step::kDone) || id > 4 || cmd >= kPresetLen[id])
         return;
 
     if (id == 0)
@@ -202,6 +216,11 @@ public:
             pump_ctl_(Cup::First,  cmd == 1);
             pump_ctl_(Cup::Second, cmd == 1);
         }
+    }
+    else if (id == 4)
+    {
+        const auto &a = kActionPreset[cmd];
+        start(a.action, {a.angle_rad, 0.198f, 0.198f});
     }
 }
 
