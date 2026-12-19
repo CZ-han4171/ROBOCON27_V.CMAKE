@@ -601,7 +601,7 @@ private:
     uint8_t commandCount_ = 0;
 
     std::array<Command, 1> reset_chain_{
-        Command{}
+        Command{.Common_T_s = 3.0f}
     };
 
     
@@ -621,7 +621,7 @@ private:
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.73f, .Common_T_s = 3.0f, .suction_s = 2.0f, .suction = Suction::ON,  .isClearedOnlyEClaw = false},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.73f, .EVP_meter = 0.3f, .Common_T_s = 3.0f, .suction_s = 2.0f, .suction = Suction::OFF, .isHandleContorled = true},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.73f, .EVP_meter = 0.0f, .Common_T_s = 1.5f, .suction_s = 2.0f, .suction = Suction::OFF},
-        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.1f, .Common_T_s = 2.0f,}
+        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.0f, .Common_T_s = 2.0f,}
     };
     std::array<Command, 5> vision_test_chain_{
         Command{.DL_meter = 0.01f, .Common_T_s = 3.0f, .Timeout_s = 26.0f},
