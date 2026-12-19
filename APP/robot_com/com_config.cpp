@@ -591,6 +591,7 @@ void uart4RxProcessTask(void *argument) {
     CentralControl_ArmSkyandBall::Command msg{};
     if (!centralcontrol_armskyandball.getMessage(msg)) continue;
     pub_arm_skyandball cmd{};
+    cmd.teamcolor = msg.teamcolor;
     cmd.actionsign = msg.action_sign;
     cmd.permitted = msg.isPermitted;
     ++uart4_arm_rx_count;

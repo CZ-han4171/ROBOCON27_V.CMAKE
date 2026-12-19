@@ -64,7 +64,8 @@ volatile bool DL_FINISH = false;
 volatile bool EClaw_FINISH = false;
 volatile bool ArmAxes_FINISH = false;
 volatile uint32_t VPTimeoutUnfinishedMask = 0; // VP=1, DL=2, EClaw=4, ArmAxes=8
-
+volatile bool VPPermitted = false;
+volatile uint32_t VPCommandRxCount = 0;
 // ---------- CAN1 总线错误诊断观察量 ----------
 extern uint32_t error_state; // Canbus.cpp 中 BUS_OFF/ERROR_PASSIVE 中断记录
 volatile uint32_t CAN1_ECR = 0;        // 错误计数寄存器原值
@@ -80,28 +81,29 @@ void VPTask(void *argument) {
     arm_skyandball.init();
     TickType_t currentTime = xTaskGetTickCount();
     auto previous_action_state = Arm_SkyandBall::State::IDLE;
-    bool sdPressed = false;
 
     for (;;) {
         // processVisionDataFirst();  // Topic
         arm_skyandball.processVisionDataFirst();  // Direct UART
         pub_arm_skyandball cmd{};
         if (control_sub.TryGet(&cmd)) {
-    if(cmd.actionsign <= static_cast<uint8_t>(Arm_SkyandBall::ActionSign::GRAB_SKYBLOCK_1))
-        {
-            VPRequestedAction =
-                static_cast<Arm_SkyandBall::ActionSign>(cmd.actionsign);
-
-            if (cmd.permitted != sdPressed) {
-                sdPressed = cmd.permitted;
-                arm_skyandball.setHandleCommit(sdPressed);
+            VPCommandRxCount++;
+            VPPermitted = cmd.permitted;
+            if(cmd.teamcolor <= static_cast<uint8_t>(Arm_SkyandBall::Color::BLUE) && cmd.teamcolor > 0)
+            {
+                arm_skyandball.setTeamColor(static_cast<Arm_SkyandBall::Color>(cmd.teamcolor));
+            }
+            if(cmd.actionsign <= static_cast<uint8_t>(Arm_SkyandBall::ActionSign::GRAB_SKYBLOCK_1))
+            {
+                VPRequestedAction = static_cast<Arm_SkyandBall::ActionSign>(cmd.actionsign);
+                arm_skyandball.setHandleCommit(cmd.permitted);
             }
         }
-    }
         const bool start_vision_test = VPStartVisionTest;
         arm_skyandball.dispatchAction(start_vision_test
             ? Arm_SkyandBall::ActionSign::TEST
             : VPRequestedAction);
+        VPRequestedAction = Arm_SkyandBall::ActionSign::NONE;
         const auto action_state = arm_skyandball.actionState();
         VP_FINISH = DD_pantilt.isFinish();
         DL_FINISH = DL.optimizer_.Getfinish();

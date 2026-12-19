@@ -91,6 +91,7 @@ public:
     struct Command
     {
         uint8_t id;
+        uint8_t teamcolor;
         uint8_t action_sign;
         bool isPermitted;
     };
@@ -104,8 +105,8 @@ public:
 
     void onRx(const uint8_t* data, uint8_t len) override
     {
-        if(!data || len != sizeof(command_)) return;
-        std::memcpy(&command_, data, sizeof(command_));
+        if(!data || len != sizeof(command_)-1) return;
+        std::memcpy(&command_.teamcolor, data, sizeof(command_)-1);
         updated_ = true;
     }
 
