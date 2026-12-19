@@ -30,6 +30,7 @@
 #include "ROSCom.hpp"
 #include "UartPort.hpp"
 #include "UsbPort.hpp"
+#include <cmath>
 #include "rm_pocket.hpp"
 #include "pm20s.hpp"
 #include "tim.h"
@@ -120,7 +121,7 @@ osSemaphoreId_t uart4_rx_semphore = NULL;
 void onUart5RxCb(const uint8_t *data, size_t len, void *user); //仅用于实例化不报错
 extern UART_HandleTypeDef huart5;
 
-DMA_BUFFER_ATTR static uint8_t uart5_rx_dma[64];
+DMA_BUFFER_ATTR static uint8_t uart5_rx_dma[128];
 DMA_BUFFER_ATTR static uint8_t uart5_tx_dma[512];
 UartPort uart5_port(&huart5, DMA_USE::DMA_on, uart5_rx_dma, sizeof(uart5_rx_dma), uart5_tx_dma,
                     sizeof(uart5_tx_dma), onUart5RxCb, nullptr);
@@ -157,6 +158,10 @@ pub_motor_status motor_status_data{};
 osSemaphoreId_t usbcdc_rx_semphore = NULL;
 ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
 
+UartStateMachine uart5Rx(uart5_port, UartStateMachine::Param{});
+static TypedTopicPublisher<pub_arm_skyandball> pub_control_armskyandball("control_armskyandball");
+volatile uint32_t uart4_arm_rx_count = 0;
+volatile uint32_t uart4_arm_publish_failures = 0;
 //板间通讯
 UartStateMachine::Param Board_Communication_Param{};
 UartStateMachine Board_Communication(uart4_port, Board_Communication_Param);
@@ -175,6 +180,19 @@ uint8_t comServiceInit() {
   canFilterInit(&hfdcan3, FDCAN_EXTENDED_ID, FDCAN_FILTER_TO_RXFIFO1, 0, 0);
   bspCanInit(&hfdcan3);
 
+  
+  fdcan1_bus.registerDevice(&VP_L_motor);
+  fdcan1_bus.registerDevice(&VP_R_motor);
+  fdcan1_bus.registerDevice(&EVP_motor);
+  fdcan1_bus.registerDevice(&EClaw_motor);
+  fdcan1_bus.registerDevice(&Claw_motor);
+
+  fdcan3_bus.registerDevice(&DL_L_motor);
+  fdcan3_bus.registerDevice(&DL_R_motor);
+  fdcan3_bus.registerDevice(&ML_L_motor);
+  fdcan3_bus.registerDevice(&ML_R_motor);
+
+  
   // 串口外设
   uart2_rx_semphore = osSemaphoreNew(1, 0, NULL);
   if (uart2_rx_semphore == NULL || uart2_port.startRx() != HAL_OK) {
@@ -261,17 +279,17 @@ void can1SendTask(void *argument) {
 
     pack_group1.id = 0x200; // DJI Group 1
     int16_t commands_group1[4] = {0};
-    commands_group1[0] = static_cast<int16_t>(0); // 0x201
-    commands_group1[1] = static_cast<int16_t>(0); // 0x202
-    commands_group1[2] = static_cast<int16_t>(0); // 0x203   
-    commands_group1[3] = static_cast<int16_t>(0); // 0x204
+    commands_group1[0] = static_cast<int16_t>(VP_L_motor.cmdTrans()); // 0x201
+    commands_group1[1] = static_cast<int16_t>(VP_R_motor.cmdTrans()); // 0x202
+    commands_group1[2] = static_cast<int16_t>(EVP_motor.cmdTrans()); // 0x203   
+    commands_group1[3] = static_cast<int16_t>(EClaw_motor.cmdTrans()); // 0x204
     packDJIMotorCanMsg(pack_group1.id, motor_group1_ids, commands_group1, 4, pack_group1.data, len);
     fdcan1_bus.addCanMsg(pack_group1);
 
     // 一帧固定打包 2 个槽位：0x205~0x206
     pack_group2.id = 0x1FF; // DJI Group 2
     int16_t commands_group2[4] = {0};
-    commands_group2[0] = static_cast<int16_t>(0); // 0x205
+    commands_group2[0] = static_cast<int16_t>(Claw_motor.cmdTrans()); // 0x205
     commands_group2[1] = static_cast<int16_t>(0); // 0x206
     commands_group2[2] = static_cast<int16_t>(0); // 0x207
     commands_group2[3] = static_cast<int16_t>(0); // 0x208
@@ -333,10 +351,10 @@ void can3SendTask(void *argument) {
 
     pack_group1.id = 0x200; // DJI Group 1
     int16_t commands_group1[4] = {0};
-    commands_group1[0] = static_cast<int16_t>(0); // 0x201
-    commands_group1[1] = static_cast<int16_t>(0); // 0x202
-    commands_group1[2] = static_cast<int16_t>(0); // 0x203   
-    commands_group1[3] = static_cast<int16_t>(0); // 0x204
+    commands_group1[0] = static_cast<int16_t>(DL_L_motor.cmdTrans()); // 0x201
+    commands_group1[1] = static_cast<int16_t>(DL_R_motor.cmdTrans()); // 0x202
+    commands_group1[2] = static_cast<int16_t>(ML_L_motor.cmdTrans()); // 0x203   
+    commands_group1[3] = static_cast<int16_t>(ML_R_motor.cmdTrans()); // 0x204
     packDJIMotorCanMsg(pack_group1.id, motor_group1_ids, commands_group1, 4, pack_group1.data, len);
     fdcan3_bus.addCanMsg(pack_group1);
 
@@ -402,18 +420,36 @@ void uart3RxProcessTask(void *argument) {
 //航模回传
 void uart3SendTask(void *argument) {
   (void)argument;
+
+  // UartStateMachine::UART_DataFrame frame{};
+  // frame.id = kExampleId;
+  // frame.length = kExamplePayloadLength;
+  // for (uint8_t i = 1; i < frame.length; ++i) {
+  //   frame.data[i] = examplePayloadByte(i);
+  // }
+
   for(;;)
   {
+    // const HAL_StatusTypeDef status = uart3Tx.processTxData(frame);
+    // exampleTxStatus = status;
+    // if (status == HAL_OK) {
+    //   exampleTxOkCount = exampleTxOkCount + 1;
+    // } else {
+    //   exampleTxErrorCount = exampleTxErrorCount + 1;
+    // }
+    // ++frame.data[0];
+    // osDelay(kExampleTxDelayTicks);
     osDelay(osWaitForever);
   }
 }
 
-//debug串口暂时先只做发送
 void uart5RxProcessTask(void *argument) {
   (void)argument;
-  for(;;)
-  {
-    osDelay(osWaitForever);
+  for (;;) {
+    if (osSemaphoreAcquire(uart5_rx_semphore, osWaitForever) != osOK)
+      continue;
+
+    uart5Rx.processRxData();
   }
 }
 
@@ -449,6 +485,7 @@ void DebugSerialTask(void *argument) {
     vTaskDelayUntil(&currentTime, 10);//10ms发送一次
   }
 }
+
 
 void usbCdcProcessTask(void *argument) {
 
@@ -540,16 +577,24 @@ void uart2RxProcessTask(void *argument) {
   }
 }
 
+Camera arm_camera{Board_Communication, 0x04};
+CentralControl_ArmSkyandBall centralcontrol_armskyandball(Board_Communication, 0x03);
 void uart4RxProcessTask(void *argument) {
   (void)argument;
-
-  Board_Communication.registerDevice(&sample);
-
+  Board_Communication.registerDevice(&arm_camera);
+  Board_Communication.registerDevice(&centralcontrol_armskyandball);
   for (;;) {
-    (void)osSemaphoreAcquire(uart4_rx_semphore, osWaitForever);
+    if (osSemaphoreAcquire(uart4_rx_semphore, osWaitForever) != osOK)
+      continue;
 
     Board_Communication.processRxData();
-
-
+    CentralControl_ArmSkyandBall::Command msg{};
+    if (!centralcontrol_armskyandball.getMessage(msg)) continue;
+    pub_arm_skyandball cmd{};
+    cmd.teamcolor = msg.teamcolor;
+    cmd.actionsign = msg.action_sign;
+    cmd.permitted = msg.isPermitted;
+    ++uart4_arm_rx_count;
+    if (!pub_control_armskyandball.Publish(cmd)) ++uart4_arm_publish_failures;
   }
 }

@@ -21,7 +21,7 @@
 /* bsp 层接口头文件 */
 #include "bsp_dwt.h"
 #include "chassis_task.h"
-#include "upper_task.hpp"
+#include "armskyandball_task.hpp"
 #include "com_config.hpp"
 #include "control_task.h"
 #include "debug_task.h"
@@ -173,13 +173,7 @@ void osTaskInit(void) {
   usbcdcSendTaskHandle =
       osThreadNew(usbCdcSendTask, NULL, &UsbcdcSendTaskHandle_attributes);
 
-  const osThreadAttr_t DebugSerialTaskHandle_attributes = {
-      .name = "DebugSerial_TaskHandle",
-      .stack_size = 256 * 4,
-      .priority = (osPriority_t)osPriorityLow,
-  };
-  DebugSerialTaskHandle =
-      osThreadNew(DebugSerialTask, NULL, &DebugSerialTaskHandle_attributes);
+  // UART5 is reserved for the Eleven vision link.
 
   const osThreadAttr_t Uart3SendTaskHandle_attributes = {
       .name = "Uart3Send_TaskHandle",

@@ -15,6 +15,7 @@
 #include "chassis_solution.hpp"
 #include "main.h"
 #include "control_task.h"
+#include "armskyandball_task.hpp"
 #include "pid_controller.hpp"
 #include "chassis_task.h"
 #include "rm_pocket.hpp"
@@ -52,7 +53,7 @@ void controlInit() {
     }
 
 }
-
+ 
 void controlTask(void *argument) {
     TickType_t currentTime = xTaskGetTickCount();
     TickType_t rmUpdateTime = currentTime;
@@ -64,7 +65,6 @@ void controlTask(void *argument) {
     control_rm_cmd.joyRVert = kJoyCenter;
     
     controlInit();
-
     for (;;) {
 
         const TickType_t now = xTaskGetTickCount();
@@ -75,6 +75,8 @@ void controlTask(void *argument) {
             control_rm_cmd.joyLVert = kJoyCenter;
             control_rm_cmd.joyRHori = kJoyCenter;
             control_rm_cmd.joyRVert = kJoyCenter;
+            control_rm_cmd.swB = RM_3_POS_SW_State_t::UP;
+            control_rm_cmd.swD = RM_2_POS_SW_State_t::UP;
         }
         control_rm_cmd_last = control_rm_cmd;
 
@@ -83,7 +85,6 @@ void controlTask(void *argument) {
             
             /////////////////debug end///////////////////////
         }
-
         // bspCanBusOffService();
         vTaskDelayUntil(&currentTime, 1);
     }
