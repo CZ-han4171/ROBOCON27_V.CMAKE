@@ -102,7 +102,7 @@ void RobotDevices_Init() {
     blockpicker_extend_axis.ConfigAutoHome({0, 1},
                                            {{BlockPicker_Lin_HomeMit, 0.0f}, {BlockPicker_Lin_HomeMit, 0.0f}});
 
-    blockpicker_rad_axis.ConfigFinishParam(0.06f, 0.20f); // 0.02rad / 0.2rad/s
+    blockpicker_rad_axis.ConfigFinishParam(0.03f, 0.20f); // 0.02rad / 0.2rad/s
     blockpicker_rad_axis.ConfigLimit({0, 1},
                                      {{-1.58f, 1.58f},
                                       {-1.58f, 1.58f}});
