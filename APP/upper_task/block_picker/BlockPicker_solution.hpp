@@ -137,8 +137,8 @@ public:
 
     static constexpr float kNoMove = 1.0e9f;
     static constexpr float kExtendPreset[2] = { 0.001f, 0.199f };  // m
-    static constexpr float kAlignPreset[3]  = { 0.0f,  1.57f, -1.57f  };  // rad
-    static constexpr float kLiftPreset[2]   = { 0.0f,  -0.050f };  // m
+    static constexpr float kAlignPreset[3]  = { 0.0f,  1.56f, -1.56f  };  // rad
+    static constexpr float kLiftPreset[2]   = { 0.0f,  -0.085f };  // m
     struct ActionPreset
     {
         Action action;
@@ -162,31 +162,27 @@ public:
     static constexpr StepDef kPickExtendTable[] = {
       //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
         {  kNoMove,  kNoMove,    kNoMove,    0.0f,      false,   0,     0,  true,  3000, false}, // 1 回中点
-        { -0.050f,   kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  2500 , false}, // 2 升降到吸取位
-        {  kNoMove,  kNoMove,    kNoMove,    kNoMove,    true,   0,     0,  true,  5000, true}, // 3 伸出+转取块角
-        {  kNoMove,  kNoMove,    kNoMove,    kNoMove,   false,  1,     1,  false,  300 , false}, // 4 开泵
+        { -0.085f,   kNoMove,    kNoMove,   kNoMove,     true,   1,     1,  true,  9000, true  }, // 2 降+伸+转+开泵
         
     };
 
-     static constexpr StepDef kPickBackTable[] = {
-      //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
-        {  0.0f,     kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  2500 , false}, // 1 升到最高
-        {  kNoMove,  kNoMove,   kNoMove,         0.0f,   false,  0,     0,  true,  5000 , false}, // 2 回中点 缩回
-        {  kNoMove,  0.001f,     0.001f,         0.0f,   false,  0,     0,  true,  5000 , false}
+    static constexpr StepDef kPickBackTable[] = {
+        //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
+        {    0.0f,     kNoMove,   kNoMove,     0.0f,     false,    0,    0,   true,7000, false},    // 1 升到最高 + 回中点
+        {  kNoMove,     0.001f,    0.001f,    kNoMove,   false,    0,    0,   true, 5000, false} // 2 缩回
     };
 
     static constexpr StepDef kPlaceExtendTable[] = {
       //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
-        { kNoMove, kNoMove, kNoMove, kNoMove, false, 0,0, true, 5000, true},
-        { kNoMove, kNoMove, kNoMove, kNoMove, true,  0,0, true, 5000, false}
+        { kNoMove,   kNoMove,   kNoMove,    kNoMove,     false, 0,     0,   true, 5000, true},
+        { kNoMove,   kNoMove,   kNoMove,    kNoMove,     true,  0,     0,   true, 7000, false}
     };  
 
      static constexpr StepDef kPlaceBackTable[] = {
       //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
-        { -0.050f,   kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  4000, false}, // 1 升降到吸取位
+        { -0.085f,   kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  6000, false}, // 1 升降到吸取位
         {  kNoMove,  kNoMove,    kNoMove,    kNoMove,   false,  2,     2,  false,  300 , false}, // 2 关泵
-        {  0.0f,     kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  2500 , false}, // 3 升到最高
-        {  kNoMove,  0.001f,     0.001f,        0.0f,   false,  0,     0,  true,  5000 , false}, // 4 缩回
+        {  0.0f,      0.001f,    0.001f,        0.0f,   false,  0,     0,  true,  7000 , false}, // 3 升到最高+缩回
     };
 
     struct PickCmd
@@ -200,7 +196,10 @@ public:
     
     void setManualTarget(uint8_t id, uint8_t cmd)
 {
-    if ((step_ != Step::kIdle && step_ != Step::kDone) || id > 4 || cmd >= kPresetLen[id])
+    if (id > 4 || cmd >= kPresetLen[id])
+        return;
+
+    if (id != 4 && step_ != Step::kIdle && step_ != Step::kDone)
         return;
 
     if (id == 0)
@@ -294,7 +293,15 @@ public:
 
         if (d.wait_motion)
         {
-             if (lift_.getAxisfinish() && ext_.getAxisfinish() && rot_.getAxisfinish())
+            bool all_done = true;
+            if (d.lift_m < kNoMove * 0.5f)
+                all_done = all_done && lift_.getAxisfinish();
+            if (d.extend_from_cmd || d.extend1_m < kNoMove * 0.5f)
+                all_done = all_done && ext_.getAxisfinish();
+            if (d.align_from_cmd || d.align_rad < kNoMove * 0.5f)
+                all_done = all_done && rot_.getAxisfinish();
+
+            if (all_done)
             {
                 advance();
                 return;
