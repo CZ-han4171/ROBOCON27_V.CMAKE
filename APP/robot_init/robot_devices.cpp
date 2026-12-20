@@ -69,13 +69,6 @@ GeneralAxis<3,4> arm_skyandballs_axes({{{&EVP_motor_controller},
                                              2 * M_PI / 0.09f, -2 * M_PI / 0.09f, -2.0f / 0.04375f});
 Arm_SkyandBall arm_skyandball(DD_pantilt, DL, EClaw, arm_skyandballs_axes, arm_camera);
 
-// ============================================================================
-// Reference samples (GeneralAxis usage). DISABLED on this board.
-//   GeneralAxis<4,4> Omni_Chassis : 1 control -> 1 motor
-//   GeneralAxis<2,4> chassis_Lift : 1 control -> 2 motors (sync, feedback averaged)
-// Restore from git history (commit fd93d76) when another mechanism needs them.
-// ============================================================================
-
 C620Motor blockpicker_lift_motor(&fdcan2_bus, 0x202, 0, 0x200, 0);
 C610Motor blockpicker_extend_motor1(&fdcan2_bus, 0x205, 0, 0x1FF, 0);
 C610Motor blockpicker_extend_motor2(&fdcan2_bus, 0x206, 0, 0x1FF, 0);

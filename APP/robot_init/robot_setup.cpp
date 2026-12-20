@@ -66,9 +66,9 @@ PidParam  BlockPicker_Lin_PosPid(3.0f, 0.4f, 0.0f, 0.05f, 0.0005f, NONE);
 PlanParam BlockPicker_Rot_PlanParam(2.0f, 2.0f, 2.47f);
 PidParam  BlockPicker_Rot_PosPid(3.0f, 0.4f, 0.0f, 1.50f, 0.02f, NONE);
 
-MitParam BlockPicker_Lift_HomeMit(+0.15f, 0.0f, 0.0f, 0.0f, 700.0f);
-MitParam BlockPicker_Lin_HomeMit(-0.1f, 0.0f, 0.0f, 0.0f, 100.0f);
-MitParam BlockPicker_Rot_HomeMit(-1.0f, 0.0f, 0.0f, 0.0f, 0.15f);
+MitParam BlockPicker_Lift_HomeMit(+0.18f, 0.0f, 0.0f, 0.0f, 700.0f);
+MitParam BlockPicker_Lin_HomeMit(-0.1f, 0.0f, 0.0f, 0.0f, 150.0f);
+MitParam BlockPicker_Rot_HomeMit(-1.2f, 0.0f, 0.0f, 0.0f, 0.15f);
 // 吸取机构速度环
 PidParam BlockPicker_Extend_SpeedPid(3000.0f, 16600.0f, 0.0f, 10000.0f, 0.0f, IMCREATEMENT_OF_OUT);
 PidParam BlockPicker_Align_SpeedPid (1500.0f, 2500.0f, 0.0f, 10000.0f, 0.0f, IMCREATEMENT_OF_OUT);
@@ -143,11 +143,17 @@ void RobotDevices_Init() {
     blockpicker_align_controller1.init(BlockPicker_Align_SpeedPid, M2006_P38_PosPid);
     blockpicker_align_controller2.init(BlockPicker_Align_SpeedPid, M2006_P38_PosPid);
     blockpicker_lift_axis.init(Control_Improvement::COSPLAN,
-                           BlockPicker_Lift_PlanParam, BlockPicker_Lift_PosPid, BlockPicker_Lift_PosPid);
+                           BlockPicker_Lift_PlanParam,
+                           BlockPicker_Lift_PosPid,
+                           BlockPicker_Lift_PosPid);  
     blockpicker_extend_axis.init(Control_Improvement::COSPLAN,
-                             BlockPicker_Lin_PlanParam, BlockPicker_Lin_PosPid, BlockPicker_Lin_PosPid);
+                             BlockPicker_Lin_PlanParam,
+                             BlockPicker_Lin_PosPid,
+                             BlockPicker_Lin_PosPid);
     blockpicker_rad_axis.init(Control_Improvement::COSPLAN,
-                              BlockPicker_Rot_PlanParam, BlockPicker_Rot_PosPid, BlockPicker_Rot_PosPid);
+                          BlockPicker_Rot_PlanParam,
+                          BlockPicker_Rot_PosPid,
+                          BlockPicker_Rot_PosPid);
     blockpicker_lift_axis.ConfigLimit({0}, {{-0.095f, 0.0f}});
     blockpicker_lift_axis.ConfigFinishParam(0.02f, 0.05f);
     blockpicker_lift_axis.ConfigAutoHome({0}, {{BlockPicker_Lift_HomeMit, 0.0f}});

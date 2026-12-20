@@ -39,8 +39,7 @@ volatile uint8_t g_fin_lin = 0;
 volatile uint8_t g_fin_rot = 0;
 volatile float g_extend1_m = 0.0f;
 volatile float g_extend2_m = 0.0f;
-volatile uint8_t g_manual_id  = 0xFF;   
-volatile uint8_t g_manual_cmd = 0;
+volatile uint16_t g_manual_pack = 0xFFFF;
 
 
 volatile float g_lift_spd = 0.0f;
@@ -78,6 +77,11 @@ uint8_t BlockPickerCmd::Step()
 
 void BlockPickerCmd::Stop() { g_pick_stop = 1; } 
 
+void BlockPickerCmd::Manual(uint8_t id, uint8_t cmd)
+{
+    g_manual_pack = (uint16_t(id) << 8) | cmd;
+}
+
 void blockPickerTask(void *argument) {
     TickType_t currentTime = xTaskGetTickCount();
     
@@ -108,12 +112,12 @@ void blockPickerTask(void *argument) {
                
                 blockpicker_lift_axis.setAxisSpeed({0.0f});
                 blockpicker_extend_axis.setAxisSpeed({0.0f, 0.0f});
-                blockpicker_rad_axis.setAxisPos({1.3535f, 1.4255f});
+                blockpicker_rad_axis.setAxisPos({1.0600f, 1.0251f});
 
                 const auto p = blockpicker_rad_axis.getAxisPos();
                 const bool arrived =
-                    fabsf(p[0] - 1.3535f) < 0.06f &&
-                    fabsf(p[1] - 1.4255f) < 0.06f;
+                    fabsf(p[0] - 1.0600f) < 0.06f &&
+                    fabsf(p[1] - 1.0251f) < 0.06f;
 
                 if (arrived || init_ms > 20000) { init_step = 2; init_ms = 0; }
             }
@@ -174,11 +178,12 @@ void blockPickerTask(void *argument) {
             picker.start(static_cast<BlockPicker::Action>(g_pick_cmd - 1), {g_pick_angle_rad, g_extend1_m, g_extend2_m});
             g_pick_cmd = 0;
         }
-        
-        if (g_manual_id != 0xFF)
+
+        const uint16_t pack = g_manual_pack;
+        if (pack != 0xFFFF)
         {
-            picker.setManualTarget(g_manual_id, g_manual_cmd);
-            g_manual_id = 0xFF;        
+            picker.setManualTarget((pack >> 8) & 0xFF, pack & 0xFF);
+            if (g_manual_pack == pack) g_manual_pack = 0xFFFF; 
         }
         picker.update();
 

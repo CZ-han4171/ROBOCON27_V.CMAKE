@@ -169,6 +169,7 @@ UartStateMachine::Param Board_Communication_Param{};
 UartStateMachine Board_Communication(uart4_port, Board_Communication_Param);
 
 uart_board_sample sample (Board_Communication,0x01);
+uart_picker_cmd picker_cmd(Board_Communication, 0x02); 
 
 uint8_t comServiceInit() {
   // can外设初始化
@@ -603,6 +604,9 @@ void uart4RxProcessTask(void *argument) {
   (void)argument;
   Board_Communication.registerDevice(&arm_camera);
   Board_Communication.registerDevice(&centralcontrol_armskyandball);
+
+  Board_Communication.registerDevice(&sample);
+  Board_Communication.registerDevice(&picker_cmd);
   for (;;) {
     if (osSemaphoreAcquire(uart4_rx_semphore, osWaitForever) != osOK)
       continue;
