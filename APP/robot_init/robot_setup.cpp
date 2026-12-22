@@ -45,6 +45,8 @@ PidParam SwerveSteer_M2006_SpeedPid(3000.0f, 16600.0f, 0.0f, 10000.0f, 0.0f, IMC
 PidParam SwerveSteer_M2006_PosPid(3.0f,0.8f,0.0f,25.0f*M_PI,0.05f*kDegToRad,NONE);
 PlanParam SwerveSteer_M2006_PlanParam(100.0f*M_PI,100.0f*M_PI, 10.0f*M_PI);
 
+PidParam Lift_M3508_SpeedPid(2300.0f, 5600.0f, 0.0f, 18000.0f, 0.0f, IMCREATEMENT_OF_OUT);
+
 MitParam AutoHomeParam_meter(-0.3f,0.0f,0.0f,0.0f,200.0f);
 MitParam AutoHomeParam_rad(-M_PI,0.0f,0.0f,0.0f,1.0f);
 
@@ -62,18 +64,19 @@ void RobotDevices_Init() {
     chassis_controller2.init(M3508_P19_SpeedPid,M3508_P19_PosPid);
     chassis_controller3.init(M3508_P19_SpeedPid,M3508_P19_PosPid);
     chassis_controller4.init(M3508_P19_SpeedPid,M3508_P19_PosPid);
-    Omni_Chassis.init(Control_Improvement::NONE,M3508_P19_PlanParam, M3508_P19_PosPid);
+    Omni_Chassis.init(Control_Improvement::NONE,{}, {}, {});
 
     chassis_lift_motor1.init();
     chassis_lift_motor2.init();
     chassis_lift_motor3.init();
     chassis_lift_motor4.init();
-    chassis_lift_controller1.init(M3508_P19_SpeedPid,M3508_P19_PosPid);
-    chassis_lift_controller2.init(M3508_P19_SpeedPid,M3508_P19_PosPid);
-    chassis_lift_controller3.init(M3508_P19_SpeedPid,M3508_P19_PosPid);
-    chassis_lift_controller4.init(M3508_P19_SpeedPid,M3508_P19_PosPid);
-    chassis_Lift.init(Control_Improvement::POLYNOMIAL,
-                    {0.5f,0.6f,1.0f},
+    chassis_lift_controller1.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.1f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
+    chassis_lift_controller2.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.1f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
+    chassis_lift_controller3.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.1f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
+    chassis_lift_controller4.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.1f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
+    chassis_Lift.init(Control_Improvement::COSPLAN,
+                    {15.0f,15.0f,1.2f},
+                    {3.0f,0.6f,0.01f,2*M_PI,0.0f,NONE},
                     {3.0f,0.6f,0.01f,2*M_PI,0.0f,NONE});
     chassis_Lift.ConfigAutoHome({0,1},
                                 {{AutoHomeParam_meter,-chassis_lift_max_front_height},{AutoHomeParam_meter,-chassis_lift_max_hind_height}});
@@ -84,5 +87,5 @@ void RobotDevices_Init() {
     lift_Drive_motor2.init();
     lift_Drive_controller1.init(M2006_P38_SpeedPid,M2006_P38_PosPid);
     lift_Drive_controller2.init(M2006_P38_SpeedPid,M2006_P38_PosPid);
-    LiftDrive.init(Control_Improvement::NONE,M2006_P38_PlanParam, M2006_P38_PosPid);
+    LiftDrive.init(Control_Improvement::NONE,{}, {}, {});
  }

@@ -1,91 +1,91 @@
 /**
  * @file host_msgs.hpp
  * @author lxlx (1729649497@qq.com)
- * @brief   每条消息的结构体大小最好是4的倍数
- * @version 0.1
- * @date 2026-11-02
- * 
+ * @brief USB 上位机消息定义与话题发布
  * @copyright Copyright (c) 2026
- * 
  */
 
 #pragma once
 
-#include <cstdint>
-#include <cstring>
-#include <cstddef>
-
 #include "UsbPort.hpp"
 #include "host_comm.hpp"
-#include "topic_pool.hpp"
+#include "topics.hpp"
 
-// struct VisionPose {
-//     static constexpr uint8_t id = 0x01;
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <type_traits>
 
-//     float    x;
-//     float    y;
-//     float    yaw;
-//     uint32_t timestamp_ms;
-//     uint32_t seq;
-
-//     static void unpack(const uint8_t *data, VisionPose &out) {
-//         std::memcpy(&out.x,            &data[0],  4U);
-//         std::memcpy(&out.y,            &data[4],  4U);
-//         std::memcpy(&out.yaw,          &data[8],  4U);
-//         std::memcpy(&out.timestamp_ms, &data[12], 4U);
-//         std::memcpy(&out.seq,          &data[16], 4U);
-//     }
-// };
-struct VisionPose{
-    float    x;
-    float    y;
-    float    yaw;
-    uint32_t timestamp_ms;
-    uint32_t seq;
+// 与上位机共用小端 float32 布局，话题保留原始单位。
+struct LidarPose {
+    float x;    // m
+    float y;    // m
+    float yaw;  // deg
 };
-class USB_VisionPose {
+
+struct VisualTarget {
+    float color;          // 蓝色 0.0f，红色 1.0f
+    float area_valid;     // 各指标独立判断，1.0f 有效，0.0f 无效
+    float angle_valid;
+    float center_y_valid;
+    float area_ratio;     // 面积占比
+    float angle_deg;      // 有符号角度，单位 deg
+    float center_y_ratio; // 中心纵坐标占比
+};
+
+struct VisualFrame {
+    VisualTarget blue;
+    VisualTarget red;
+};
+
+static_assert(sizeof(float) == 4U && std::numeric_limits<float>::is_iec559);
+static_assert(sizeof(LidarPose) == 12U && offsetof(LidarPose, yaw) == 8U);
+static_assert(sizeof(VisualTarget) == 28U && offsetof(VisualTarget, area_ratio) == 16U);
+static_assert(sizeof(VisualFrame) == 56U && offsetof(VisualFrame, red) == 28U);
+
+// HostComm 完成 CRC、帧尾、ID 和长度检查后，在 USB 接收任务中回调。
+template <typename Payload, uint8_t FrameId>
+class USB_TopicMessage {
+    static_assert(std::is_trivially_copyable_v<Payload>);
+    static_assert(sizeof(Payload) <= HostComm::kMaxPayload);
+    static_assert(sizeof(Payload) <= TOPICS_MAX_MESSAGE_SIZE);
+
 public:
+    static constexpr uint8_t id = FrameId;
 
-    explicit USB_VisionPose(HostComm* host_comm,UsbPort* usb_port):host_comm_(host_comm),usb_port_(usb_port){};
+    USB_TopicMessage(HostComm &host, UsbPort &port, const char *topic)
+        : host_(host), port_(port), publisher_(topic) {}
 
-    static void onRx(const uint8_t *data, uint8_t len, void *user){
-        if(data == nullptr || len != sizeof(VisionPose)) return;
-        auto *self = static_cast<USB_VisionPose*>(user);
-        self->unpack(data, self->VisionPose_data_);
-        self->vision_pose_pub.Publish(self->VisionPose_data_);
+    bool registerRx() {
+        return publisher_.IsValid() &&
+               host_.registerMessage(id, sizeof(Payload), onRx, this);
     }
 
-    void unpack(const uint8_t *data, VisionPose &out) {
-        std::memcpy(&out.x,            &data[0],  4U);
-        std::memcpy(&out.y,            &data[4],  4U);
-        std::memcpy(&out.yaw,          &data[8],  4U);
-        std::memcpy(&out.timestamp_ms, &data[12], 4U);
-        std::memcpy(&out.seq,          &data[16], 4U);
+    static void onRx(const uint8_t *data, uint8_t len, void *user) {
+        if (user == nullptr || data == nullptr || len != sizeof(Payload)) return;
+        auto *self = static_cast<USB_TopicMessage *>(user);
+        // 接收缓冲区不保证按 float 对齐。无效的视觉指标也随帧发布，避免沿用旧值。
+        std::memcpy(&self->data_, data, sizeof(Payload));
+        self->publisher_.Publish(self->data_);
     }
 
-    bool sendStruct(const VisionPose &data){
-        uint8_t frame[sizeof(data) + 8]{};
-        const size_t len = host_comm_->buildFrame(frame, sizeof(frame), id, reinterpret_cast<const uint8_t*>(&data), sizeof(data));
-
-         return len > 0 && UsbPort::Instance().WriteAsync(frame, len);
+    bool sendStruct(const Payload &data) {
+        uint8_t frame[sizeof(Payload) + HostComm::kLenExceptData]{};
+        const size_t len = host_.buildFrame(frame, sizeof(frame), id,
+            reinterpret_cast<const uint8_t *>(&data), sizeof(Payload));
+        return len > 0 && port_.WriteAsync(frame, len);
     }
 
-    VisionPose readStruct(){
-        return VisionPose_data_;
-    }
-
-    static constexpr uint8_t id = 0x01;
+    // 仅在接收任务中直接读取，跨任务使用 TypedTopicSubscriber。
+    Payload readStruct() const { return data_; }
 
 private:
-    HostComm* host_comm_;
-    UsbPort* usb_port_;
-    VisionPose VisionPose_data_{};
-    TypedTopicPublisher<VisionPose> vision_pose_pub{"vision_pose"};
-    
+    HostComm &host_;
+    UsbPort &port_;
+    TypedTopicPublisher<Payload> publisher_;
+    Payload data_{};
 };
 
-
-
-static_assert(sizeof(VisionPose) == 20U, "VisionPose的结构体大小必须是20字节");
-static_assert(offsetof(VisionPose, timestamp_ms) == 12U, "timestamp_ms偏移错");
-static_assert(offsetof(VisionPose, seq) == 16U, "seq偏移错");
+using USB_LidarPose = USB_TopicMessage<LidarPose, 0x01>;
+using USB_VisualFrame = USB_TopicMessage<VisualFrame, 0x13>;

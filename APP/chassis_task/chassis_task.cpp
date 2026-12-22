@@ -27,11 +27,13 @@
 #include "TrajectParam.hpp"
 #include "topic_pool.hpp"
 #include "topics.hpp"
+#include "tool.hpp"
+#include "host_msgs.hpp"
 #include <array>
 
 // 任务句柄
 osThreadId_t ChassisTaskHandle;
-osThreadId_t ChassisDataTaskHandle;
+// osThreadId_t ChassisDataTaskHandle;
 
 // 底盘控制命令订阅
 static TypedTopicSubscriber<pub_chassis_cmd> chassis_cmd_sub("chassis_cmd", 8);
@@ -47,15 +49,11 @@ TypedTopicSubscriber<pub_RM_Data> chassis_rm_sub("rm", 8);
 pub_RM_Data chassis_rm_cmd{};
 pub_RM_Data chassis_rm_last_cmd{};
 
-TypedTopicPublisher<Chassis_data> position_data_pub("position_data");
+// TypedTopicPublisher<Chassis_data> position_data_pub("position_data");
 Chassis_data position_data_pub_cmd{};
-TypedTopicSubscriber<Chassis_data> position_data_sub("position_data",8);
-Chassis_data position_data_sub_cmd;
 
 TypedTopicPublisher<Chassis_data> chassis_data_pub("chassis_data");
 Chassis_data chassis_data_pub_cmd;
-TypedTopicSubscriber<Chassis_data> chassis_data_sub("chassis_data",8);
-Chassis_data chassis_data_sub_cmd;
 
 
 std::array<OmniChassis<4>::Geometry, 4> OmniChassisParam{
@@ -69,35 +67,35 @@ bool imu_init = false;
 float chassis_yaw_rad{0};
 float imu_zero{0};
 
-OmniChassis OmniChassis_solve(Omni_Chassis,chassis_data_sub_cmd,OmniChassisParam);
+OmniChassis OmniChassis_solve(Omni_Chassis,chassis_data_pub_cmd,OmniChassisParam);
 OmniChassisAxis OmniChassisAxis_solve(OmniChassis_solve);
-ChassisLift ChassisLift_solve(chassis_Lift,LiftDrive,chassis_data_sub_cmd);
+ChassisLift ChassisLift_solve(chassis_Lift,LiftDrive,chassis_data_pub_cmd);
 
 TrajectTrack TrajectTrack_solve( {Control_Improvement::NONE},
                                  {},
+                                 {3.3f,0.5f,0.05f,10.0f,0.01f,NONE},
                                  {3.3f,0.5f,0.05f,10.0f,0.01f,NONE});
 
 ControlOptimizer<1> chassis_omega_optimizer;
 PidParam track_omega{5.30f,0.3f,0.55f,MAX_VELOCITY_ANGULAR*0.75,0.01f,Integral_Limit};
 
 static inline void chassisInit() {
-    if (!chassis_cmd_sub.IsValid()) {
-        return;
-    }
 
     OmniChassis_solve.InitMatrix();
 
     chassis_omega_optimizer.init(Control_Improvement::SPEEDPLAN, 
                                  {M_PI,M_PI,M_PI},
-                                 track_omega);
+                                 track_omega,track_omega); // 初始已到位时也需要 PID 保持航向
     OmniChassisAxis_solve.init(Control_Improvement::SPEEDPLAN,
-                                {0.5f,0.6f,1.0f},
+                                {1.0f,1.0f,1.5f},
+                                {3.0f,0.6f,0.01f,1.5f,0.0f,NONE},
                                 {3.0f,0.6f,0.01f,1.5f,0.0f,NONE});
 
-    TrajectTrack_solve.sendChassisdata(chassis_data_sub_cmd);
+    TrajectTrack_solve.sendChassisdata(chassis_data_pub_cmd);
     TrajectTrack_solve.registerTraject(0, rc27_route_379892c6::trajectory);
 }
 void Position_Data_solution();
+void ChassisDataProcess();
 
 void chassisTask(void *argument) {
     TickType_t currentTime = xTaskGetTickCount();
@@ -106,16 +104,22 @@ void chassisTask(void *argument) {
 
     for (;;) {
 
+        const bool was_locked = chassis_sub_cmd.mode == ChassisMode::LockAngle;
+        const float last_target = chassis_sub_cmd.yaw;
         if (chassis_cmd_sub.TryGet(&chassis_sub_cmd)) {}
         if (chassis_lift_cmd_sub.TryGet(&chassis_lift_sub_cmd)) {}
-        // if (chassis_data_sub.TryGet(&chassis_data_sub_cmd)) {}
-        chassis_data_sub_cmd = chassis_data_pub_cmd;
 
         Position_Data_solution();
-
+        ChassisDataProcess();
+        
         switch (chassis_sub_cmd.mode){
             case ChassisMode::LockAngle : {
-                chassis_omega_optimizer.Run({chassis_sub_cmd.yaw}, {chassis_data_sub_cmd.yaw});
+                // 换向时选最短路径，转动中按规划角展开反馈，避免跨 ±180° 跳变。
+                if(!was_locked) chassis_omega_optimizer.Reset_is_init();
+                const float target = chassis_sub_cmd.yaw;
+                const float ref = was_locked && target == last_target ? chassis_omega_optimizer.GetPosRef()[0] : target;
+                const float yaw = ref + Warp_ToRange(chassis_data_pub_cmd.yaw - ref, -M_PI, M_PI);
+                chassis_omega_optimizer.Run({target}, {yaw});
                 chassis_sub_cmd.w = chassis_omega_optimizer.GetSpeedOutput()[0];
                 OmniChassisAxis_solve.setAxisSpeed({chassis_sub_cmd.vx,chassis_sub_cmd.vy,chassis_sub_cmd.w});
                 break;
@@ -179,24 +183,55 @@ void Position_Data_solution(){
         }
     }
 
-    position_data_pub.Publish(position_data_pub_cmd);
+    // position_data_pub.Publish(position_data_pub_cmd);
 }
 
-void ChassisDataTask(void *argument) {
-    TickType_t currentTime = xTaskGetTickCount();
 
-    for(;;){
-        if(chassis_imu_data_sub.TryGet(&chassis_imu_sub_msg)){
-            if(!imu_init){
-                imu_zero = chassis_imu_sub_msg.yaw_rad;
-                imu_init = true;
-            }
-            chassis_yaw_rad = chassis_imu_sub_msg.yaw_rad - imu_zero;
+extern USB_LidarPose usb_lidar_pose;
+static TypedTopicSubscriber<LidarPose> LidarPose_sub("lidar_pose", 8);
+static LidarPose LidarPose_sub_cmd{};
+// static TypedTopicSubscriber<Chassis_data> position_data_sub("position_data",8);
+// static Chassis_data position_data_sub_cmd;
+// void ChassisDataTask(void *argument) {
+//     TickType_t currentTime = xTaskGetTickCount();
+
+//     for(;;){
+//         if(chassis_imu_data_sub.TryGet(&chassis_imu_sub_msg)){
+//             if(!imu_init){
+//                 imu_zero = chassis_imu_sub_msg.yaw_rad;
+//                 imu_init = true;
+//             }
+//             chassis_yaw_rad = chassis_imu_sub_msg.yaw_rad - imu_zero;
+//         }
+//         // if(position_data_sub.TryGet(&position_data_sub_cmd));
+//         if(LidarPose_sub.TryGet(&LidarPose_sub_cmd)){
+//             chassis_data_pub_cmd.x = LidarPose_sub_cmd.x;
+//             chassis_data_pub_cmd.y = LidarPose_sub_cmd.y;
+//         }else {
+//             chassis_data_pub_cmd = position_data_pub_cmd;
+//         }
+//         chassis_data_pub_cmd = position_data_pub_cmd;
+//         chassis_data_pub_cmd.yaw = chassis_yaw_rad;
+//         chassis_data_pub.Publish(chassis_data_pub_cmd);
+//         vTaskDelayUntil(&currentTime, 1);
+//     }
+// }
+
+void ChassisDataProcess(){
+
+    if(chassis_imu_data_sub.TryGet(&chassis_imu_sub_msg)){
+        if(!imu_init){
+            imu_zero = chassis_imu_sub_msg.yaw_rad;
+            imu_init = true;
         }
-        // if(position_data_sub.TryGet(&position_data_sub_cmd));
-        chassis_data_pub_cmd = position_data_pub_cmd;
-        chassis_data_pub_cmd.yaw = chassis_yaw_rad;
-        chassis_data_pub.Publish(chassis_data_pub_cmd);
-        vTaskDelayUntil(&currentTime, 1);
+        chassis_yaw_rad = chassis_imu_sub_msg.yaw_rad - imu_zero;
     }
+    // if(position_data_sub.TryGet(&position_data_sub_cmd));
+    chassis_data_pub_cmd = position_data_pub_cmd;
+    if(LidarPose_sub.TryGet(&LidarPose_sub_cmd)){
+        chassis_data_pub_cmd.x = LidarPose_sub_cmd.x;
+        chassis_data_pub_cmd.y = LidarPose_sub_cmd.y;
+    }
+    chassis_data_pub_cmd.yaw = chassis_yaw_rad;
+    chassis_data_pub.Publish(chassis_data_pub_cmd);
 }

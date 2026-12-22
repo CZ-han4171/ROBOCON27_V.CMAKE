@@ -1,9 +1,7 @@
 /**
  * @file host_comm.hpp
  * @author lxlx (1729649497@qq.com)
- * @brief 这个上下位机通信的有局限，就是由于通信协议中
-        len字段只有1字节长度，所以数据载荷最大绝对不可能
-        超过256字节，只要这里不改就不可能，后续可以做出优化（但是由于我有很多个消息，一条消息也不用发这么多吧？）。
+ * @brief 上下位机帧协议，LEN 仅包含 DATA 的字节数。
  * @version 0.1
  * @date 2026-11-01
  * 
@@ -17,12 +15,12 @@
 #include <cstring>
 
 class HostComm{
+public:
+    static constexpr uint8_t kMaxPayload = 64U;
+    static constexpr uint16_t kLenExceptData = 8U; // 帧头、ID、LEN、CRC、帧尾
 
-static constexpr uint8_t kMaxPayload = 64U;
+private:
 static constexpr uint8_t kMaxMessages = 16U;
-
-static constexpr uint16_t kLenExceptData = 8U;
-
 
 struct Host_frame_t{
     uint8_t id;

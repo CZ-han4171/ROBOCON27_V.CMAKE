@@ -107,13 +107,13 @@ void osTaskInit(void) {
   ChassisTaskHandle =
       osThreadNew(chassisTask, NULL, &ChassisTaskHandle_attributes);
 
-  const osThreadAttr_t ChassisDataTaskHandle_attributes = {
-      .name = "ChassisData_TaskHandle",
-      .stack_size = 128 * 4,
-      .priority = (osPriority_t)osPriorityNormal,
-  };
-  ChassisDataTaskHandle =
-      osThreadNew(ChassisDataTask, NULL, &ChassisDataTaskHandle_attributes);
+//   const osThreadAttr_t ChassisDataTaskHandle_attributes = {
+//       .name = "ChassisData_TaskHandle",
+//       .stack_size = 128 * 4,
+//       .priority = (osPriority_t)osPriorityNormal,
+//   };
+//   ChassisDataTaskHandle =
+//       osThreadNew(ChassisDataTask, NULL, &ChassisDataTaskHandle_attributes);
 
   const osThreadAttr_t ControlTaskHandle_attributes = {
       .name = "Control_TaskHandle",

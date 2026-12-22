@@ -34,16 +34,17 @@ public:
         detected_ = HAL_GPIO_ReadPin(GPIOx_, GPIO_Pin_) ==
                     (detect_direction_ ? GPIO_PIN_RESET : GPIO_PIN_SET);
 
-        if (!is_init || dt >= confirm_pass_time_ || !detected_) {
-            is_init = true;
+        // 检测和释放共用消抖时间。电平变化或采样中断时重新计时，保留已确认的状态。
+        if (detected_ == Potogate_judgement || detected_ != last_detected_ ||
+            dt >= confirm_pass_time_) {
             confirm_time_ = 0.0f;
-            Potogate_judgement = false;
             return;
         }
 
-        if (last_detected_ && !Potogate_judgement) {
-            confirm_time_ += dt;
-            Potogate_judgement = confirm_time_ >= confirm_pass_time_;
+        confirm_time_ += dt;
+        if (confirm_time_ >= confirm_pass_time_) {
+            Potogate_judgement = detected_;
+            confirm_time_ = 0.0f;
         }
     }
     
@@ -65,6 +66,4 @@ private:
     float confirm_time_{0};
     float dt{0};
     uint32_t DWT_CNT{0};
-
-    bool is_init{0};
 };

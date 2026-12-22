@@ -35,8 +35,8 @@ private:
 
 class TrajectTrack{
 public:
-    TrajectTrack(Control_Improvement improvement,PlanParam planparam,PidParam pidparam){
-        optimizer_.init(improvement,planparam,pidparam);
+    TrajectTrack(Control_Improvement improvement,PlanParam planparam,PidParam pathpidparam, PidParam lateralpidparam){
+        optimizer_.init(improvement,planparam,pathpidparam,lateralpidparam);
     }
     void registerTraject(std::size_t TrajectObject,Traject& trajcet){
         if(TrajectObject > 20)return ;

@@ -18,6 +18,7 @@
 #include "rm_pocket.hpp"
 #include "optional"
 #include "chassis_types.hpp"
+#include "ControlOptimize.hpp"
 // #include "chassis_lift_solution.hpp"
 #include "usart.h"
 #include <cstddef>
@@ -117,6 +118,7 @@ typedef struct {
 
 typedef struct {
   float speed_x_{0};
+  Control_Improvement improve;
   LiftState state_;
   std::optional<float> T = std::nullopt;
 } pub_chassis_lift_cmd;

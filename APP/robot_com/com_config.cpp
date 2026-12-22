@@ -80,12 +80,10 @@ CanBus fdcan3_bus(hfdcan3);
 // 串口外设（回调+信号量唤醒处理线程进行解包）
 void onUsbRxCb(const uint8_t *data, size_t len, void *user);
 HostComm host_comm{};
-// VisionPose host_visionPose_data{};
-USB_VisionPose usb_VisionPose(&host_comm,&UsbPort::Instance());
+USB_LidarPose usb_lidar_pose(host_comm, UsbPort::Instance(), "lidar_pose");
+USB_VisualFrame usb_visual_frame(host_comm, UsbPort::Instance(), "visual_frame");
 volatile uint32_t host_frame_ok{};
 osSemaphoreId_t usbcdc_rx_semphore = NULL;
-
-void onVisionPoseMsg(const uint8_t *data, uint8_t len, void *user);
 
 
 //----------------------------
@@ -163,16 +161,14 @@ pub_Position_Data Position_msg{};
 TypedTopicPublisher<pub_motor_status> motor_status_pub("motor_status");
 pub_motor_status motor_status_data{};
 
-// usb
-// ROSProtocol ros_protocol(nullptr, &UsbPort::Instance());
-// static TypedTopicPublisher<pub_vision_pose> vision_pose_pub("vision_pose");
-// static pub_vision_pose vision_pose_msg{};
-
 //板间通讯
 UartStateMachine::Param Board_Communication_Param{};
 UartStateMachine Board_Communication(uart4_port, Board_Communication_Param);
 
 uart_board_sample sample (Board_Communication,0x01);
+uart_LandPicker_cmd land_picker (Board_Communication, 0x02);
+uart_SkyAndBallPicker_cmd sky_ball_picker (Board_Communication, 0x03);
+uart_Visual_cmd visuaL_frame (Board_Communication, 0x04);
 
 uint8_t comServiceInit() {
   // can外设初始化
@@ -231,9 +227,9 @@ uint8_t comServiceInit() {
   }
   UsbPort::Instance().SetRxCallback(onUsbRxCb, NULL);
   host_comm.init();
-  if(!host_comm.registerMessage(usb_VisionPose.id, sizeof(VisionPose), usb_VisionPose.onRx, &usb_VisionPose)){
-      Error_Handler();
-  };  //注册要接收的消息
+  if (!usb_lidar_pose.registerRx() || !usb_visual_frame.registerRx()) {
+    return 1;
+  }
   return 0;
 }
 
@@ -488,21 +484,9 @@ void usbCdcProcessTask(void *argument) {
     while(UsbPort::Instance().Read(packet)){
         host_comm.processBuffer(packet.data, packet.len);
     }
-    // UsbPort::Instance().PumpTx();   //这行是用来把消息推到USB的发送队列里面的
+    host_frame_ok = host_comm.getStats().frames_ok;
   }
 }
-
-// void onVisionPoseMsg(const uint8_t *data, uint8_t len, void *user){
-// if(data == nullptr || len != sizeof(VisionPose)) return;
-// VisionPose::unpack(data, host_visionPose_data);
-// vision_pose_msg.x = host_visionPose_data.x;
-// vision_pose_msg.y = host_visionPose_data.y;
-// vision_pose_msg.yaw = host_visionPose_data.yaw;
-// vision_pose_msg.timestamp_ms = host_visionPose_data.timestamp_ms;
-// vision_pose_pub.Publish(vision_pose_msg);
-// host_frame_ok++;
-// }
-
 
 void usbCdcSendTask(void *argument) {
   (void)argument;

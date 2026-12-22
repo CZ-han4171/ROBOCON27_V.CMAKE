@@ -81,7 +81,8 @@ public:
 
     void run(const pub_chassis_lift_cmd &cmd){
         dt = DWT_GetDeltaT(&DWT_CNT);
-        drive_traget_speed_m_s = 2.0f*cmd.speed_x_/geometry_.wheel_diameter_m;    
+        drive_traget_speed_m_s = 2.0f*cmd.speed_x_/geometry_.wheel_diameter_m;
+        Lift_Legs_.optimizer_.ConfigImprovement(cmd.improve);
         lift_traget_state_ = cmd.state_;
         complete_time = cmd.T;
 
