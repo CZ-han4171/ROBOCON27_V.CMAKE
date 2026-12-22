@@ -611,9 +611,9 @@ private:
     
     std::array<Command, 7> grab_ball_chain{
         Command{.DL_meter = 0.30f, .EClaw_meter = 0.412f, .Claw_meter = 0.025f, .Common_T_s = 1.8f},
-        Command{.DL_meter = 0.30f, .EClaw_meter = 0.412f, .Claw_meter = 0.020f, .Common_T_s = 1.5f},
-        Command{.DL_meter = 0.30f, .EClaw_meter = 0.0f, .Claw_meter = 0.020f, .Common_T_s = 1.5f,},
-        Command{.DL_meter = 0.705f, .EClaw_meter = 0.412f, .Claw_meter = 0.020f, .Common_T_s = 1.8f, .isHandleContorled = true},
+        Command{.DL_meter = 0.30f, .EClaw_meter = 0.412f, .Claw_meter = 0.025f, .Common_T_s = 1.5f},
+        Command{.DL_meter = 0.30f, .EClaw_meter = 0.0f, .Claw_meter = 0.025f, .Common_T_s = 1.5f,},
+        Command{.DL_meter = 0.705f, .EClaw_meter = 0.412f, .Claw_meter = 0.025f, .Common_T_s = 1.8f, .isHandleContorled = true},
         Command{.DL_meter = 0.705f, .EClaw_meter = 0.412f, .Claw_meter = 0.045f, .Common_T_s = 1.0f, .suction_s = 0.5f, .isHandleContorled = true},
         Command{.DL_meter = 0.705f, .EClaw_meter = 0.0f, .Claw_meter = 0.0f, .Common_T_s = 1.0f},
         Command{.DL_meter = 0.0f, .EClaw_meter = 0.0f, .Claw_meter = 0.0f, .Common_T_s = 1.5f}
@@ -624,9 +624,9 @@ private:
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.025f, .Common_T_s = 2.0f,.suction = Suction::ON, .isClearedVisionData = false, .isClearedOnlyYAW = false, .isClearedOnlyEClaw = false},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.0f, .Common_T_s = 2.0f, .suction_s = 0.5f, .suction = Suction::ON, .isClearedVisionData = false, .isClearedOnlyYAW = false, .isClearedOnlyEClaw = false},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.53f, .Common_T_s = 3.0f, .suction = Suction::ON,  .isClearedOnlyEClaw = false},
-        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.73f, .EVP_meter = 0.3f, .Common_T_s = 3.0f, .suction = Suction::ON, .isHandleContorled = true},
-        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.73f, .EVP_meter = 0.3f, .Common_T_s = 1.0f, .suction_s = 0.5f, .suction = Suction::OFF, .isHandleContorled = true},
-        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.73f, .Common_T_s = 2.0f,},
+        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.735f, .EVP_meter = 0.3f, .Common_T_s = 3.0f, .suction = Suction::ON, .isHandleContorled = true},
+        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.735f, .EVP_meter = 0.3f, .Common_T_s = 1.0f, .suction_s = 0.5f, .suction = Suction::OFF, .isHandleContorled = true},
+        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .DL_meter = 0.735f, .Common_T_s = 2.0f,},
         Command{.Common_T_s = 1.0f,}
     };
     std::array<Command, 5> vision_test_chain_{
@@ -672,10 +672,10 @@ private:
         Command{.pitch_rad = -11.0f * M_PI / 180.0f, .yaw_rad = 0.5f * M_PI / 180.0f, .DL_meter = 0.0f, .ML_meter = 0.045f / 2, .EVP_meter = 0.38f - 0.10f, .EClaw_meter = 0.38f - 0.1f, .Claw_meter = 0.017f, .Common_T_s = 2.0f,.suction_s = 0.5f, .suction = Suction::OFF, .isClearedVisionData = false, .isClearedOnlyYAW = false, .isClearedOnlyEClaw = false},
         Command{.pitch_rad = -11.0f * M_PI / 180.0f, .yaw_rad = 0.5f * M_PI / 180.0f, .DL_meter = 0.0f, .ML_meter = 0.045f / 2, .EVP_meter = 0.38f - 0.10f, .EClaw_meter = 0.38f - 0.1f, .Claw_meter = 0.008f, .Common_T_s = 2.0f, .isClearedVisionData = false, .isClearedOnlyYAW = false, .isClearedOnlyEClaw = false},
         Command{.pitch_rad = -11.0f * M_PI / 180.0f, .yaw_rad = 0.5f * M_PI / 180.0f, .ML_meter = 0.044f, .EClaw_meter = 0.38f - 0.1f, .Claw_meter = 0.008f, .Common_T_s = 2.0f,.isClearedVisionData = false, .isClearedOnlyYAW = false, .isClearedOnlyEClaw = false},
-        Command{.pitch_rad = -11.0f * M_PI / 180.0f, .yaw_rad = 0.0f * M_PI / 180.0f, .ML_meter = 0.044f, .EVP_meter = 0.03f, .EClaw_meter = 0.03f, .Claw_meter = 0.008f, .Common_T_s = 2.0f,.isClearedVisionData = true, .isClearedOnlyEClaw = false},
-        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .yaw_rad = 0.0f * M_PI / 180.0f, .DL_meter = 0.53f,.ML_meter = 0.0f,  .EClaw_meter = 0.40f, .Claw_meter = 0.008f, .Common_T_s = 2.0f,.isClearedVisionData = true, .isClearedOnlyEClaw = false, .isHandleContorled = true},
-        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .yaw_rad = 0.0f * M_PI / 180.0f, .DL_meter = 0.53f,  .EClaw_meter = 0.4f, .Claw_meter = 0.043f, .Common_T_s = 2.0f,.isClearedVisionData = true, .isClearedOnlyEClaw = false, .isHandleContorled = true},
-        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .yaw_rad = 0.0f * M_PI / 180.0f, .DL_meter = 0.53f,  .EClaw_meter = 0.0f, .Claw_meter = 0.007f, .Common_T_s = 2.0f,.isClearedVisionData = true, .isClearedOnlyEClaw = false},
+        Command{.pitch_rad = -11.0f * M_PI / 180.0f, .yaw_rad = 0.0f * M_PI / 180.0f, .ML_meter = 0.044f, .EVP_meter = 0.0f, .EClaw_meter = 0.05f, .Claw_meter = 0.008f, .Common_T_s = 2.0f,.isClearedVisionData = true, .isClearedOnlyEClaw = false},
+        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .yaw_rad = 0.0f * M_PI / 180.0f, .DL_meter = 0.533f,.ML_meter = 0.0f,  .EClaw_meter = 0.40f, .Claw_meter = 0.008f, .Common_T_s = 2.0f,.isClearedVisionData = true, .isClearedOnlyEClaw = false, .isHandleContorled = true},
+        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .yaw_rad = 0.0f * M_PI / 180.0f, .DL_meter = 0.533f,  .EClaw_meter = 0.4f, .Claw_meter = 0.043f, .Common_T_s = 2.0f,.isClearedVisionData = true, .isClearedOnlyEClaw = false, .isHandleContorled = true},
+        Command{.pitch_rad = 180.0f * M_PI / 180.0f, .yaw_rad = 0.0f * M_PI / 180.0f, .DL_meter = 0.533f,  .EClaw_meter = 0.0f, .Claw_meter = 0.007f, .Common_T_s = 2.0f,.isClearedVisionData = true, .isClearedOnlyEClaw = false},
         Command{.pitch_rad = 180.0f * M_PI / 180.0f, .yaw_rad = 0.0f * M_PI / 180.0f, .DL_meter = 0.0f,  .EClaw_meter = 0.0f, .Claw_meter = 0.00f, .Common_T_s = 2.0f,.isClearedVisionData = true, .isClearedOnlyEClaw = false}
     };
 
