@@ -138,15 +138,15 @@ public:
     static constexpr float kNoMove = 1.0e9f;
     static constexpr float kExtendPreset[2] = { 0.001f, 0.199f };  // m
     static constexpr float kAlignPreset[3]  = { 0.0f,  1.56f, -1.56f  };  // rad
-    static constexpr float kLiftPreset[2]   = { 0.0f,  -0.080f };  // m
+    static constexpr float kLiftPreset[2]   = { 0.0f,  -0.090f };  // m
     struct ActionPreset
     {
         Action action;
         float angle_rad;
     };
     static constexpr ActionPreset kActionPreset[6] = {
-        {Action::kPickExtend, 1.57f},   
-        {Action::kPickExtend, -1.57f}, 
+        {Action::kPickExtend, 0.0f},   
+        {Action::kPickExtend, 0.0f}, 
         {Action::kPlaceExtend, 1.57f},  
         {Action::kPlaceExtend, -1.57f}, 
         {Action::kPickBack, 0.0f},     
@@ -162,14 +162,13 @@ public:
     static constexpr StepDef kPickExtendTable[] = {
       //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
         {  kNoMove,  kNoMove,    kNoMove,    0.0f,      false,   0,     0,  true,  3000, false}, // 1 回中点
-        { -0.080f,   kNoMove,    kNoMove,   kNoMove,     true,   1,     1,  true,  9000, true  }, // 2 降+伸+转+开泵
-        
+        { -0.090f,   kNoMove,  kNoMove,  kNoMove, false, 1, 1, true, 6000, false }, // 2 下降到吸取位
+        {  kNoMove,  kNoMove,  kNoMove,  kNoMove, true,  1, 1, true, 6000, true  }, // 3 伸出 + 转角度 + 开泵
     };
 
     static constexpr StepDef kPickBackTable[] = {
         //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
-        {    0.0f,     kNoMove,   kNoMove,     0.0f,     false,    0,    0,   true,7000, false},    // 1 升到最高 + 回中点
-        {  kNoMove,     0.001f,    0.001f,    kNoMove,   false,    0,    0,   true, 5000, false} // 2 缩回
+        {     0.0f,     0.001f,     0.001f,    0.0f,      false,   0,    0,   true, 7000, false },  // 1 升到最高 + 缩回 + 回中
     };
 
     static constexpr StepDef kPlaceExtendTable[] = {
@@ -180,8 +179,8 @@ public:
 
      static constexpr StepDef kPlaceBackTable[] = {
       //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
-        { -0.080f,   kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  6000, false}, // 1 升降到吸取位
-        {  kNoMove,  kNoMove,    kNoMove,    kNoMove,   false,  2,     2,  false,  300 , false}, // 2 关泵
+        { -0.090f,   kNoMove,    kNoMove,    kNoMove,   false,  0,     0,  true,  6000, false}, // 1 升降到吸取位
+        {  kNoMove,  kNoMove,    kNoMove,    kNoMove,   false,  2,     2,  false,  600 , false}, // 2 关泵
         {  0.0f,      0.001f,    0.001f,        0.0f,   false,  0,     0,  true,  7000 , false}, // 3 升到最高+缩回
     };
 

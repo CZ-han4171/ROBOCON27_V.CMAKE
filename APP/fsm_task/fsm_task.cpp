@@ -144,7 +144,7 @@ struct WaitCmd : FSM::State {
 
 struct PickExtend : FSM::State {
     void enter(Control& control) {
-        BlockPickerCmd::Start(BlockPicker::Action::kPickExtend, 1.57f, 0.198f, 0.198f); 
+        BlockPickerCmd::Start(BlockPicker::Action::kPickExtend, 0.0f, 0.198f, 0.198f); 
     }
     void update(FullControl& control) {
         if (BlockPickerCmd::Fault())     control.changeTo<WaitCmd>();
@@ -154,7 +154,7 @@ struct PickExtend : FSM::State {
 
 struct PickBack : FSM::State {
     void enter(Control& control) {
-        BlockPickerCmd::Start(BlockPicker::Action::kPickBack,  1.57f, 0.198f, 0.198f);
+        BlockPickerCmd::Start(BlockPicker::Action::kPickBack,  0.0f, 0.198f, 0.198f);
     }
     void update(FullControl& control) {
         if (BlockPickerCmd::Fault())     control.changeTo<WaitCmd>();

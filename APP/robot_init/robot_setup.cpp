@@ -59,11 +59,11 @@ const GeneralAxis<1, 1>::AutoHomeParam EClaw_home{AutoHomeParam_meter, 0.0f};
 const GeneralAxis<3, 4>::AutoHomeParam arm_skyandballs_axes_home{AutoHomeParam_meter, 0.0f};
 const DD_PanTilt::AutoHomeParam DDPT_pitch_home{{M_PI,0.0f,0.0f,0.0f,0.3f}, M_PI}; 
 
-PlanParam BlockPicker_Lift_PlanParam(2.0f, 0.8f, 0.06f);
+PlanParam BlockPicker_Lift_PlanParam(2.0f, 0.8f, 0.25f);
 PidParam  BlockPicker_Lift_PosPid(3.0f, 0.4f, 0.0f, 0.05f, 0.0f, NONE);
-PlanParam BlockPicker_Lin_PlanParam(2.0f, 0.8f, 0.28f);                      
+PlanParam BlockPicker_Lin_PlanParam(2.0f, 0.8f, 0.62f);                    
 PidParam  BlockPicker_Lin_PosPid(3.0f, 0.4f, 0.0f, 0.05f, 0.0005f, NONE); 
-PlanParam BlockPicker_Rot_PlanParam(2.0f, 2.0f, 2.47f);
+PlanParam BlockPicker_Rot_PlanParam(2.0f, 2.0f, 4.93f);
 PidParam  BlockPicker_Rot_PosPid(3.0f, 0.4f, 0.0f, 1.50f, 0.02f, NONE);
 
 MitParam BlockPicker_Lift_HomeMit(+0.18f, 0.0f, 0.0f, 0.0f, 700.0f);
