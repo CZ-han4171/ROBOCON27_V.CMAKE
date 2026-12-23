@@ -72,15 +72,13 @@ float HoldingUp_Tigger_distance{0.25f};
 float HoldingUp_position;
 
 Photogate front_up_judgement(GPIOG,GPIO_PIN_4,0.01f,1);
-bool last_1_judgement = false;
 Photogate hind_up_judgement(GPIOG,GPIO_PIN_8,0.01f,1);
-bool last_2_judgement = false;
 Photogate front_down_judgement(GPIOG,GPIO_PIN_6,0.05f,0);
 Photogate hind_down_judgement(GPIOG,GPIO_PIN_5,0.05f,0);
 
+extern OmniChassisAxis<4> OmniChassisAxis_solve;
+bool chassis_finish_last = false;
 void RM_Data_process(){
-    last_1_judgement =  front_up_judgement.getPotogate();
-    last_2_judgement =  hind_up_judgement.getPotogate();
     front_up_judgement.Update();
     hind_up_judgement.Update();
     front_down_judgement.Update();
@@ -99,14 +97,20 @@ void RM_Data_process(){
         else if(control_rm_cmd.swC == RM_3_POS_SW_State_t::DOWN)special_mode = SpecialMode::SkyAndBall;
     }
 
+    static uint8_t PointTrack_i = 0;
     if(control_mode == ControlMode::Normal){
         if(control_rm_cmd.swE != control_rm_last_cmd.swE && control_rm_cmd.swE == RM_2_POS_SW_State_t::DOWN){
-            if(normal_mode == NormalMode::AngleLockCtrl)normal_mode = NormalMode::PointtrackCtrl;
-            else if(normal_mode == NormalMode::PointtrackCtrl)normal_mode = NormalMode::AngleLockCtrl;
+            // if(normal_mode == NormalMode::AngleLockCtrl){
+            normal_mode = NormalMode::PointtrackCtrl;
+            chassis_pub_cmd.x = PointTrack_List[PointTrack_i][0];
+            chassis_pub_cmd.y = PointTrack_List[PointTrack_i][1];
+            chassis_pub_cmd.yaw = PointTrack_List[PointTrack_i][2];
+            // }
+            // else if(normal_mode == NormalMode::PointtrackCtrl)normal_mode = NormalMode::AngleLockCtrl;
+        }else if(control_rm_cmd.trimLeft != control_rm_last_cmd.trimLeft){
+            normal_mode = NormalMode::AngleLockCtrl;
         }
     }
-
-
 
     if(normal_mode == NormalMode::AngleLockCtrl){
         chassis_pub_cmd.mode = ChassisMode::LockAngle;
@@ -115,35 +119,43 @@ void RM_Data_process(){
         chassis_pub_cmd.w = 0.0f;
         chassis_pub_cmd.x = Chassis_actual_data.x;
         chassis_pub_cmd.y = Chassis_actual_data.y;
+        // 右杆上推为 0°，向左为正。未达到触发半径时保持上次锁角。
+        constexpr float kLockRadius = 500.0f;
+        constexpr float kTan22_5 = 0.41421356f;
+        const float forward = control_rm_cmd.joyRVert - kJoyCenter;
+        const float left = kJoyCenter - control_rm_cmd.joyRHori;
+        if(forward * forward + left * left >= kLockRadius * kLockRadius){
+        // 用 22.5° 分界线划分八个方向，避免开方和反三角函数。
+        if(fabsf(left) <= fabsf(forward) * kTan22_5)
+            chassis_pub_cmd.yaw = forward > 0 ? 0.0f : 180.0f * kDegToRad;
+        else if(fabsf(forward) <= fabsf(left) * kTan22_5)
+            chassis_pub_cmd.yaw = (left > 0 ? 90.0f : -90.0f) * kDegToRad;
+        else
+            chassis_pub_cmd.yaw = (forward > 0 ? 45.0f : 135.0f) * (left > 0 ? kDegToRad : -kDegToRad);
+        }
+
     }else if(normal_mode == NormalMode::PointtrackCtrl){
+
+        if(OmniChassisAxis_solve.getAxisfinish() && !chassis_finish_last){
+            if(PointTrack_i < (PointTrack_List.size() - 1))PointTrack_i++;
+            normal_mode = NormalMode::AngleLockCtrl;
+        }
+        chassis_finish_last = OmniChassisAxis_solve.getAxisfinish();
+
         chassis_pub_cmd.mode = ChassisMode::PosCtrl;
         chassis_pub_cmd.vx = 0.0f;
         chassis_pub_cmd.vy = 0.0f;
         chassis_pub_cmd.w = 0.0f;
-        if(control_rm_cmd.trimLeft != control_rm_last_cmd.trimLeft){
-            if(control_rm_cmd.trimLeft == RM_Trim_State_t::UP) chassis_pub_cmd.x += 1.0f;
-            else if(control_rm_cmd.trimLeft == RM_Trim_State_t::DOWN) chassis_pub_cmd.x -= 1.0f;
-            else if(control_rm_cmd.trimLeft == RM_Trim_State_t::LEFT) chassis_pub_cmd.y += 1.0f;
-            else if(control_rm_cmd.trimLeft == RM_Trim_State_t::RIGHT) chassis_pub_cmd.y -= 1.0f;
-        }else if(control_rm_cmd.trimRight != control_rm_last_cmd.trimRight){
-            chassis_pub_cmd.x = 0.0f;
-            chassis_pub_cmd.y = 0.0f;
-            chassis_pub_cmd.yaw = 0.0f;
-        }
-    }
-    // 右杆上推为 0°，向左为正。未达到触发半径时保持上次锁角。
-    constexpr float kLockRadius = 500.0f;
-    constexpr float kTan22_5 = 0.41421356f;
-    const float forward = control_rm_cmd.joyRVert - kJoyCenter;
-    const float left = kJoyCenter - control_rm_cmd.joyRHori;
-    if(forward * forward + left * left >= kLockRadius * kLockRadius){
-    // 用 22.5° 分界线划分八个方向，避免开方和反三角函数。
-    if(fabsf(left) <= fabsf(forward) * kTan22_5)
-        chassis_pub_cmd.yaw = forward > 0 ? 0.0f : 180.0f * kDegToRad;
-    else if(fabsf(forward) <= fabsf(left) * kTan22_5)
-        chassis_pub_cmd.yaw = (left > 0 ? 90.0f : -90.0f) * kDegToRad;
-    else
-        chassis_pub_cmd.yaw = (forward > 0 ? 45.0f : 135.0f) * (left > 0 ? kDegToRad : -kDegToRad);
+        // if(control_rm_cmd.trimLeft != control_rm_last_cmd.trimLeft){
+        //     if(control_rm_cmd.trimLeft == RM_Trim_State_t::UP) chassis_pub_cmd.x += 1.0f;
+        //     else if(control_rm_cmd.trimLeft == RM_Trim_State_t::DOWN) chassis_pub_cmd.x -= 1.0f;
+        //     else if(control_rm_cmd.trimLeft == RM_Trim_State_t::LEFT) chassis_pub_cmd.y += 1.0f;
+        //     else if(control_rm_cmd.trimLeft == RM_Trim_State_t::RIGHT) chassis_pub_cmd.y -= 1.0f;
+        // }else if(control_rm_cmd.trimRight != control_rm_last_cmd.trimRight){
+        //     chassis_pub_cmd.x = 0.0f;
+        //     chassis_pub_cmd.y = 0.0f;
+        //     chassis_pub_cmd.yaw = 0.0f;
+        // }
     }
 
     if(control_mode == ControlMode::Debug){
@@ -213,27 +225,21 @@ void Stairs_process(){
             }
         }else if(is_auto_stair == true){
             if(state_tmp == LiftState::HoldUp){
-                if(front_up_judgement.getPotogate()){
-                    if(!last_1_judgement){
-                        chassis_lift_pub_cmd.improve = Control_Improvement::SPEEDPLAN;
-                        chassis_lift_pub_cmd.state_ = LiftState::HindHold;
-                        // chassis_lift_pub_cmd.T = 0.42f;
-                        is_Up = true;
-                    }
+                if(front_up_judgement.getRisingEdge()){
+                    chassis_lift_pub_cmd.improve = Control_Improvement::SPEEDPLAN;
+                    chassis_lift_pub_cmd.state_ = LiftState::HindHold;
+                    is_Up = true;
                 }
             }else if(state_tmp == LiftState::HindHold){
-                if(hind_up_judgement.getPotogate() && is_Up == true){
-                    if(!last_2_judgement){
-                        chassis_lift_pub_cmd.improve = Control_Improvement::SPEEDPLAN;
-                        chassis_lift_pub_cmd.state_ = LiftState::Crouh;
-                        // chassis_lift_pub_cmd.T = 0.42f;
-                    }
-                }else if(front_down_judgement.getPotogate() && is_Up == false){
+                if(hind_up_judgement.getRisingEdge() && is_Up == true){
+                    chassis_lift_pub_cmd.improve = Control_Improvement::SPEEDPLAN;
+                    chassis_lift_pub_cmd.state_ = LiftState::Crouh;
+                }else if(front_down_judgement.getRisingEdge() && is_Up == false){
                     // chassis_lift_pub_cmd.state_ = LiftState::HoldUp;
                     // chassis_lift_pub_cmd.T = 0.42f;
                 }
             }else if(state_tmp == LiftState::Crouh){
-                if(hind_down_judgement.getPotogate()){
+                if(hind_down_judgement.getRisingEdge()){
                     // chassis_lift_pub_cmd.state_ = LiftState::HindHold;
                     // chassis_lift_pub_cmd.T = 0.42f;
                     // is_Up = false;
@@ -357,3 +363,6 @@ void SkyAndBall_process(){
     if(is_swE_Down)sky_ball_picker.sendStruct({1,mode,true});
 };
 
+// std::array<std::array<float , 3> , 20> PointTrack_List = {
+//     {0,0,0},
+// }
