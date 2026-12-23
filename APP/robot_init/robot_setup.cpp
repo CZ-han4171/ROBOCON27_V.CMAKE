@@ -56,7 +56,8 @@ PidParam DDPT_PosPid(6.0f,0.8f,0.02f,5*M_PI,0.5f*kDegToRad,NONE);
 
 const GeneralAxis<1, 2>::AutoHomeParam DL_home{{-0.15f,0.0f,0.0f,0.0f,150.0f}, 0.0f};
 const GeneralAxis<1, 1>::AutoHomeParam EClaw_home{AutoHomeParam_meter, 0.0f};
-const GeneralAxis<3, 4>::AutoHomeParam arm_skyandballs_axes_home{AutoHomeParam_meter, 0.0f};
+const GeneralAxis<1, 1>::AutoHomeParam Claw_home{AutoHomeParam_meter, 0.0f};
+const GeneralAxis<2, 3>::AutoHomeParam arm_skyandballs_axes_home{AutoHomeParam_meter, 0.0f};
 const DD_PanTilt::AutoHomeParam DDPT_pitch_home{{M_PI,0.0f,0.0f,0.0f,0.3f}, M_PI}; 
 
 PlanParam BlockPicker_Lift_PlanParam(2.0f, 0.8f, 0.25f);
@@ -106,23 +107,28 @@ void RobotDevices_Init() {
 
     Claw_motor.init();
     Claw_motor_controller.init(Claw_SpeedPid, M2006_P38_PosPid);
-    // Claw.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, M2006_P38_PosPid);
+    PidParam clawPathPid = M2006_P38_PosPid;
+    clawPathPid.deadband = 0.001f;  // 1 mm, below the 5 mm finish tolerance
+    Claw.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, clawPathPid, dlPosPid);
 
     DD_pantilt.ConfigOptions({1}, {{.isEnableWrapped = true}});
     DD_pantilt.ConfigLimit({0, 1}, {{-12.0f * kDegToRad, 180.0f * kDegToRad}, {-180.0f * kDegToRad, 180.0f * kDegToRad}});
     DL.ConfigLimit({0}, {{0.0f, 0.730f}});
     EClaw.ConfigLimit({0}, {{0.0f, 0.4125f}});
     arm_skyandballs_axes.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, ArmLinear_PosPid, ArmLinear_PosPid);
-    arm_skyandballs_axes.ConfigLimit({0, 1, 2}, {{0.0f, 0.37625f}, {0.0f, 0.05f}, {0.0f, 0.045f}});
+    arm_skyandballs_axes.ConfigLimit({0, 1}, {{0.0f, 0.37625f}, {0.0f, 0.05f}});
+    Claw.ConfigLimit({0}, {{0.0f, 0.045f}});
     
     DD_pantilt.ConfigAutoHome({0}, {DDPT_pitch_home});
     DL.ConfigAutoHome({0}, {DL_home});
     EClaw.ConfigAutoHome({0}, {EClaw_home});
-    arm_skyandballs_axes.ConfigAutoHome({0, 1, 2}, {arm_skyandballs_axes_home, arm_skyandballs_axes_home, arm_skyandballs_axes_home});
+    Claw.ConfigAutoHome({0}, {Claw_home});
+    arm_skyandballs_axes.ConfigAutoHome({0, 1}, {arm_skyandballs_axes_home, arm_skyandballs_axes_home});
     
     DD_pantilt.ConfigFinishParam(0.015f, 0.08f);
     DL.ConfigFinishParam(0.005f, 0.05f);
     EClaw.ConfigFinishParam(0.01f, 0.005f);
+    Claw.ConfigFinishParam(0.005f, 0.05f);
     arm_skyandballs_axes.ConfigFinishParam(0.005f, 0.05f);
     
     // Reference sample mechanism init (disabled on this board).

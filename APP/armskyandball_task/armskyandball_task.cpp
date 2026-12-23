@@ -62,6 +62,13 @@ volatile bool All_HOME = false;
 volatile bool VP_FINISH = false;
 volatile bool DL_FINISH = false;
 volatile bool EClaw_FINISH = false;
+volatile bool Claw_FINISH = false;
+volatile bool EVPML_FINISH = false;
+volatile float VPClawTarget_meter = 0.0f;
+volatile float VPClawActual_meter = 0.0f;
+volatile float VPClawRef_meter = 0.0f;
+volatile float VPClawError_meter = 0.0f;
+volatile float VPClawOutput_mps = 0.0f;
 volatile bool ArmAxes_FINISH = false;
 volatile uint32_t VPTimeoutUnfinishedMask = 0; // VP=1, DL=2, EClaw=4, ArmAxes=8
 volatile bool VPPermitted = false;
@@ -100,6 +107,7 @@ void VPTask(void *argument) {
             }
         }
         const bool start_vision_test = VPStartVisionTest;
+        VPRequestedAction = Arm_SkyandBall::ActionSign::FLIP_SKYBLOCK;
         arm_skyandball.dispatchAction(start_vision_test
             ? Arm_SkyandBall::ActionSign::TEST
             : VPRequestedAction);
@@ -108,7 +116,17 @@ void VPTask(void *argument) {
         VP_FINISH = DD_pantilt.isFinish();
         DL_FINISH = DL.optimizer_.Getfinish();
         EClaw_FINISH = EClaw.optimizer_.Getfinish();
-        ArmAxes_FINISH = arm_skyandballs_axes.optimizer_.Getfinish();
+        Claw_FINISH = arm_skyandball.getClawFinish();
+        EVPML_FINISH = arm_skyandballs_axes.optimizer_.Getfinish();
+        ArmAxes_FINISH = EVPML_FINISH && Claw_FINISH;
+        // Position planner targets and output retain their last values in MIT mode.
+        const float claw_target = Claw.Axis_traget_pos_optimizer_in_[0];
+        const float claw_actual = Claw.Axis_actual_pos_optimizer_in_[0];
+        VPClawTarget_meter = claw_target;
+        VPClawActual_meter = claw_actual;
+        VPClawRef_meter = Claw.optimizer_.GetPosRef()[0];
+        VPClawError_meter = claw_target - claw_actual;
+        VPClawOutput_mps = Claw.optimizer_.GetSpeedOutput()[0];
         VPActionState = static_cast<uint32_t>(action_state);
         VPActionFrame = arm_skyandball.actionFrame();
         if (action_state == Arm_SkyandBall::State::TIMEOUT &&
@@ -133,7 +151,7 @@ void VPTask(void *argument) {
         VPEClawActual_speed = EClaw_speed[0];
         VPEClawTarget_speed = EClaw.Axis_traget_speed_[0];
         VPEClawActual_meter = EClaw_pos[0];
-        VPMLActual_meter = axes_pos[2];
+        VPMLActual_meter = axes_pos[Arm_SkyandBall::kML];
         VPDLActual_meter = DL.getAxisPos()[0];
         VPDLTarget_meter = DL.Axis_traget_pos_[0];
         VPDLLeftActual_meter = DL.Axis_actual_pos_optimizer_in_[0];
@@ -158,9 +176,9 @@ void VPTask(void *argument) {
         EClaw_HOME = EClaw.AutoHome_complete;
         EVP_HOME = !arm_skyandballs_axes.auto_home_params_[Arm_SkyandBall::kEVP].is_auto_home;
         ML_HOME = !arm_skyandballs_axes.auto_home_params_[Arm_SkyandBall::kML].is_auto_home;
-        Claw_HOME = !arm_skyandballs_axes.auto_home_params_[Arm_SkyandBall::kClaw].is_auto_home;
+        Claw_HOME = Claw.AutoHome_complete;
         ArmAxes_HOME = arm_skyandballs_axes.AutoHome_complete;
-        All_HOME = VP_HOME && DL_HOME && EClaw_HOME && ArmAxes_HOME;
+        All_HOME = VP_HOME && DL_HOME && EClaw_HOME && Claw_HOME && ArmAxes_HOME;
 
         CAN1_ECR = hfdcan1.Instance->ECR;
         CAN1_REC = (CAN1_ECR >> 8) & 0x7F;

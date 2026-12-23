@@ -53,7 +53,7 @@ extern C610Motor Claw_motor;
 extern DJIMotorController Claw_motor_controller;
 extern GeneralAxis<1,1> Claw;
 
-extern GeneralAxis<3,4> arm_skyandballs_axes;
+extern GeneralAxis<2,3> arm_skyandballs_axes;
 extern Arm_SkyandBall arm_skyandball;
 // Reference samples (disabled on this board); see robot_devices.cpp note.
 
