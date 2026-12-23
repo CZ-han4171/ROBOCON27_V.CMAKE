@@ -609,12 +609,13 @@ private:
     };
 
     
-    std::array<Command, 7> grab_ball_chain{
+    std::array<Command, 8> grab_ball_chain{
         Command{.DL_meter = 0.30f, .EClaw_meter = 0.412f, .Claw_meter = 0.025f, .Common_T_s = 1.8f},
         Command{.DL_meter = 0.30f, .EClaw_meter = 0.412f, .Claw_meter = 0.025f, .Common_T_s = 1.5f},
         Command{.DL_meter = 0.30f, .EClaw_meter = 0.0f, .Claw_meter = 0.025f, .Common_T_s = 1.5f,},
-        Command{.DL_meter = 0.705f, .EClaw_meter = 0.412f, .Claw_meter = 0.025f, .Common_T_s = 1.8f, .isHandleContorled = true},
-        Command{.DL_meter = 0.705f, .EClaw_meter = 0.412f, .Claw_meter = 0.045f, .Common_T_s = 1.0f, .suction_s = 0.5f, .isHandleContorled = true},
+        Command{.DL_meter = 0.555f, .EClaw_meter = 0.412f, .Claw_meter = 0.025f, .Common_T_s = 1.8f, .isHandleContorled = true},
+        Command{.DL_meter = 0.555f, .EClaw_meter = 0.412f, .Claw_meter = 0.045f, .Common_T_s = 1.0f, .suction_s = 0.5f, .isHandleContorled = true},
+        Command{.DL_meter = 0.705f, .EClaw_meter = 0.412f, .Claw_meter = 0.0f, .Common_T_s = 0.5f},
         Command{.DL_meter = 0.705f, .EClaw_meter = 0.0f, .Claw_meter = 0.0f, .Common_T_s = 1.0f},
         Command{.DL_meter = 0.0f, .EClaw_meter = 0.0f, .Claw_meter = 0.0f, .Common_T_s = 1.5f}
     };
