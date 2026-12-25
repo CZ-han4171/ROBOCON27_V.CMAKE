@@ -306,8 +306,8 @@ extern uart_LandPicker_cmd land_picker;
 void LandBlock_process(){
 
     static bool is_have_block = false;
-    if(control_rm_cmd.swA != control_rm_last_cmd.swA){
-        if(control_rm_cmd.swA == RM_2_POS_SW_State_t::DOWN){
+    if(control_rm_cmd.trimLeft != control_rm_last_cmd.trimLeft){
+        if(control_rm_cmd.trimLeft == RM_Trim_State_t::UP){
             if(is_have_block == false){
                 land_picker.sendStruct({4,1});
                 is_have_block = true;
@@ -315,15 +315,15 @@ void LandBlock_process(){
                 land_picker.sendStruct({4,3});
                 is_have_block = false;
             }
-        }else if(control_rm_cmd.swA == RM_2_POS_SW_State_t::UP){
+        }else if(control_rm_cmd.trimLeft == RM_Trim_State_t::DOWN){
             if(is_have_block == false){
                 land_picker.sendStruct({4,5});
             }else if(is_have_block == true){
                 land_picker.sendStruct({4,4});
             }
         }
-    }else if(control_rm_cmd.swD != control_rm_last_cmd.swD){
-        if(control_rm_cmd.swD == RM_2_POS_SW_State_t::DOWN){
+    }else if(control_rm_cmd.trimRight != control_rm_last_cmd.trimRight){
+        if(control_rm_cmd.trimRight == RM_Trim_State_t::UP){
             if(is_have_block == false){
                 land_picker.sendStruct({4,0});
                 is_have_block = true;
@@ -331,7 +331,7 @@ void LandBlock_process(){
                 land_picker.sendStruct({4,2});
                 is_have_block = false;
             }
-        }else if(control_rm_cmd.swD == RM_2_POS_SW_State_t::UP){
+        }else if(control_rm_cmd.trimRight == RM_Trim_State_t::DOWN){
             if(is_have_block == false){
                 land_picker.sendStruct({4,5});
             }else if(is_have_block == true){
@@ -350,17 +350,12 @@ void SkyAndBall_process(){
         visuaL_frame.sendStruct(VisualFrame_cmd_sub);
     };
 
-    static bool is_swE_Down = false;
-    if(control_rm_cmd.swE != control_rm_last_cmd.swE && control_rm_cmd.swE == RM_2_POS_SW_State_t::DOWN)is_swE_Down = true;
-    else is_swE_Down = false;
-
-    static uint8_t mode = 0 ;
-    if(control_rm_cmd.swA == RM_2_POS_SW_State_t::DOWN){
-        if(control_rm_cmd.swD == RM_2_POS_SW_State_t::UP)mode = 1 ;
-        else if(control_rm_cmd.swD == RM_2_POS_SW_State_t::DOWN)mode = 2 ;
-    }else mode = 5 ;
-
-    if(is_swE_Down)sky_ball_picker.sendStruct({1,mode,true});
+    if(control_rm_cmd.trimLeft != control_rm_last_cmd.trimLeft){
+        if(control_rm_cmd.trimLeft == RM_Trim_State_t::UP)sky_ball_picker.sendStruct({1,1,true});
+        else if(control_rm_cmd.trimLeft == RM_Trim_State_t::DOWN)sky_ball_picker.sendStruct({1,3,true});;
+    }else if(control_rm_cmd.trimRight != control_rm_last_cmd.trimRight){
+        if(control_rm_cmd.trimRight == RM_Trim_State_t::UP)sky_ball_picker.sendStruct({1,2,true});
+    }
 };
 
 // std::array<std::array<float , 3> , 20> PointTrack_List = {
