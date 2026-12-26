@@ -47,7 +47,7 @@ extern ChassisLift ChassisLift_solve;
 enum ControlMode : size_t{
     Normal = 0,
     Special = 1,
-    Debug = 2
+    Auto = 2
 };
 ControlMode control_mode = ControlMode::Normal;
 
@@ -73,11 +73,6 @@ uint8_t Stair_max{1};
 float HoldingUp_Tigger_distance{0.25f};
 float HoldingUp_position;
 
-// Photogate front_up_judgement(GPIOG,GPIO_PIN_4,0.01f,1);
-// Photogate hind_up_judgement(GPIOG,GPIO_PIN_8,0.01f,1);
-// Photogate front_down_judgement(GPIOG,GPIO_PIN_6,0.05f,0);
-// Photogate hind_down_judgement(GPIOG,GPIO_PIN_5,0.05f,0);
-
 extern OmniChassisAxis<4> OmniChassisAxis_solve;
 bool chassis_finish_last = false;
 void RM_Data_process(){
@@ -90,37 +85,48 @@ void RM_Data_process(){
     if(control_rm_cmd.swB != control_rm_last_cmd.swB){
         if(control_rm_cmd.swB == RM_3_POS_SW_State_t::UP)control_mode = ControlMode::Normal;
         else if(control_rm_cmd.swB == RM_3_POS_SW_State_t::MIDDLE)control_mode = ControlMode::Special;
-        else if(control_rm_cmd.swB == RM_3_POS_SW_State_t::DOWN)control_mode = ControlMode::Debug;
+        else if(control_rm_cmd.swB == RM_3_POS_SW_State_t::DOWN)control_mode = ControlMode::Auto;
     }
 
-    if(control_rm_cmd.swC != control_rm_last_cmd.swC){
-        if(control_rm_cmd.swC == RM_3_POS_SW_State_t::UP)special_mode = SpecialMode::Stairs;
-        else if(control_rm_cmd.swC == RM_3_POS_SW_State_t::MIDDLE)special_mode = SpecialMode::LandBlock;
-        else if(control_rm_cmd.swC == RM_3_POS_SW_State_t::DOWN)special_mode = SpecialMode::SkyAndBall;
-    }
-
-    static uint8_t PointTrack_i = 0;
-    if(control_mode == ControlMode::Normal){
-        if(control_rm_cmd.swE != control_rm_last_cmd.swE && control_rm_cmd.swE == RM_2_POS_SW_State_t::DOWN){
-            // if(normal_mode == NormalMode::AngleLockCtrl){
-            normal_mode = NormalMode::PointtrackCtrl;
-            chassis_pub_cmd.x = PointTrack_List[PointTrack_i][0];
-            chassis_pub_cmd.y = PointTrack_List[PointTrack_i][1];
-            chassis_pub_cmd.yaw = PointTrack_List[PointTrack_i][2];
-            // }
-            // else if(normal_mode == NormalMode::PointtrackCtrl)normal_mode = NormalMode::AngleLockCtrl;
-        }else if(control_rm_cmd.trimLeft != control_rm_last_cmd.trimLeft){
-            normal_mode = NormalMode::AngleLockCtrl;
+    if(control_mode == ControlMode::Auto){
+        Auto_process();
+    }else {
+        if(control_rm_cmd.swC != control_rm_last_cmd.swC){
+            if(control_rm_cmd.swC == RM_3_POS_SW_State_t::UP)special_mode = SpecialMode::Stairs;
+            else if(control_rm_cmd.swC == RM_3_POS_SW_State_t::MIDDLE)special_mode = SpecialMode::LandBlock;
+            else if(control_rm_cmd.swC == RM_3_POS_SW_State_t::DOWN)special_mode = SpecialMode::SkyAndBall;
         }
-    }
 
-    if(normal_mode == NormalMode::AngleLockCtrl){
-        chassis_pub_cmd.mode = ChassisMode::LockAngle;
-        chassis_pub_cmd.vx = JoyToVelocity(control_rm_cmd.joyLVert, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
-        chassis_pub_cmd.vy = -JoyToVelocity(control_rm_cmd.joyLHori, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
-        chassis_pub_cmd.w = 0.0f;
-        chassis_pub_cmd.x = Chassis_actual_data.x;
-        chassis_pub_cmd.y = Chassis_actual_data.y;
+        if(control_mode == ControlMode::Normal){
+            if(control_rm_cmd.swE != control_rm_last_cmd.swE && control_rm_cmd.swE == RM_2_POS_SW_State_t::DOWN){
+                if(normal_mode == NormalMode::AngleLockCtrl)normal_mode = NormalMode::PointtrackCtrl;
+                else if(normal_mode == NormalMode::PointtrackCtrl)normal_mode = NormalMode::AngleLockCtrl;
+            }
+        }
+
+        if(normal_mode == NormalMode::AngleLockCtrl){
+            chassis_pub_cmd.mode = ChassisMode::LockAngle;
+            chassis_pub_cmd.vx = JoyToVelocity(control_rm_cmd.joyLVert, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
+            chassis_pub_cmd.vy = -JoyToVelocity(control_rm_cmd.joyLHori, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
+            chassis_pub_cmd.w = 0.0f;
+            chassis_pub_cmd.x = Chassis_actual_data.x;
+            chassis_pub_cmd.y = Chassis_actual_data.y;
+        }else if(normal_mode == NormalMode::PointtrackCtrl){
+            chassis_pub_cmd.mode = ChassisMode::PosCtrl;
+            chassis_pub_cmd.vx = 0.0f;
+            chassis_pub_cmd.vy = 0.0f;
+            chassis_pub_cmd.w = 0.0f;
+            if(control_rm_cmd.trimLeft != control_rm_last_cmd.trimLeft){
+                if(control_rm_cmd.trimLeft == RM_Trim_State_t::UP) chassis_pub_cmd.x += 1.0f;
+                else if(control_rm_cmd.trimLeft == RM_Trim_State_t::DOWN) chassis_pub_cmd.x -= 1.0f;
+                else if(control_rm_cmd.trimLeft == RM_Trim_State_t::LEFT) chassis_pub_cmd.y += 1.0f;
+                else if(control_rm_cmd.trimLeft == RM_Trim_State_t::RIGHT) chassis_pub_cmd.y -= 1.0f;
+            }else if(control_rm_cmd.trimRight != control_rm_last_cmd.trimRight){
+                chassis_pub_cmd.x = 0.0f;
+                chassis_pub_cmd.y = 0.0f;
+                chassis_pub_cmd.yaw = 0.0f;
+            }
+        }
         // 右杆上推为 0°，向左为正。未达到触发半径时保持上次锁角。
         constexpr float kLockRadius = 500.0f;
         constexpr float kTan22_5 = 0.41421356f;
@@ -136,52 +142,23 @@ void RM_Data_process(){
             chassis_pub_cmd.yaw = (forward > 0 ? 45.0f : 135.0f) * (left > 0 ? kDegToRad : -kDegToRad);
         }
 
-    }else if(normal_mode == NormalMode::PointtrackCtrl){
 
-        if(OmniChassisAxis_solve.getAxisfinish() && !chassis_finish_last){
-            if(PointTrack_i < (PointTrack_List.size() - 1))PointTrack_i++;
-            normal_mode = NormalMode::AngleLockCtrl;
-        }
-        chassis_finish_last = OmniChassisAxis_solve.getAxisfinish();
-
-        chassis_pub_cmd.mode = ChassisMode::PosCtrl;
-        chassis_pub_cmd.vx = 0.0f;
-        chassis_pub_cmd.vy = 0.0f;
-        chassis_pub_cmd.w = 0.0f;
-        // if(control_rm_cmd.trimLeft != control_rm_last_cmd.trimLeft){
-        //     if(control_rm_cmd.trimLeft == RM_Trim_State_t::UP) chassis_pub_cmd.x += 1.0f;
-        //     else if(control_rm_cmd.trimLeft == RM_Trim_State_t::DOWN) chassis_pub_cmd.x -= 1.0f;
-        //     else if(control_rm_cmd.trimLeft == RM_Trim_State_t::LEFT) chassis_pub_cmd.y += 1.0f;
-        //     else if(control_rm_cmd.trimLeft == RM_Trim_State_t::RIGHT) chassis_pub_cmd.y -= 1.0f;
-        // }else if(control_rm_cmd.trimRight != control_rm_last_cmd.trimRight){
-        //     chassis_pub_cmd.x = 0.0f;
-        //     chassis_pub_cmd.y = 0.0f;
-        //     chassis_pub_cmd.yaw = 0.0f;
-        // }
-    }
-
-    if(control_mode == ControlMode::Debug){
-        if(control_rm_cmd.swE != control_rm_last_cmd.swE && control_rm_cmd.swE == RM_2_POS_SW_State_t::DOWN){
-
-        }
-    }
-    
-
-    if(control_mode == ControlMode::Special){
-        switch (special_mode){
-            case SpecialMode::Stairs : {
-                Stairs_process();
-                break;
+        if(control_mode == ControlMode::Special){
+            switch (special_mode){
+                case SpecialMode::Stairs : {
+                    Stairs_process();
+                    break;
+                }
+                case SpecialMode::LandBlock : {
+                    LandBlock_process();
+                    break;
+                }
+                case SpecialMode::SkyAndBall : {
+                    SkyAndBall_process();
+                    break;
+                }
+                default : break;
             }
-            case SpecialMode::LandBlock : {
-                LandBlock_process();
-                break;
-            }
-            case SpecialMode::SkyAndBall : {
-                SkyAndBall_process();
-                break;
-            }
-            default : break;
         }
     }
 };
@@ -312,6 +289,6 @@ void SkyAndBall_process(){
     }
 };
 
-// std::array<std::array<float , 3> , 20> PointTrack_List = {
-//     {0,0,0},
-// }
+void Auto_process(){
+
+}
