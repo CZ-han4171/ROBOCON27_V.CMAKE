@@ -82,6 +82,7 @@ void RobotDevices_Init() {
                                 {{AutoHomeParam_meter,-chassis_lift_max_front_height},{AutoHomeParam_meter,-chassis_lift_max_hind_height}});
     chassis_Lift.ConfigLimit({0,1},
                              {{chassis_lift_limit_min,chassis_lift_limit_max},{chassis_lift_limit_min,chassis_lift_limit_max}});
+    chassis_Lift.ConfigFinishParam(0.01f, 0.01f);
 
     lift_Drive_motor1.init();
     lift_Drive_motor2.init();

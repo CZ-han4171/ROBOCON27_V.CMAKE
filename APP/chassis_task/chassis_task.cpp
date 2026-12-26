@@ -41,15 +41,12 @@ pub_chassis_cmd chassis_sub_cmd{};
 
 static TypedTopicSubscriber<pub_chassis_lift_cmd> chassis_lift_cmd_sub("chassis_lift_cmd", 8);
 pub_chassis_lift_cmd chassis_lift_sub_cmd{};
+static TypedTopicPublisher<pub_chassis_lift_feedback> chassis_lift_feedback_pub("chassis_lift_feedback");
+static pub_chassis_lift_feedback chassis_lift_feedback{};
 
 TypedTopicSubscriber<pub_imu_data> chassis_imu_data_sub("imu_data",8);
 pub_imu_data chassis_imu_sub_msg{};
 
-TypedTopicSubscriber<pub_RM_Data> chassis_rm_sub("rm", 8);
-pub_RM_Data chassis_rm_cmd{};
-pub_RM_Data chassis_rm_last_cmd{};
-
-// TypedTopicPublisher<Chassis_data> position_data_pub("position_data");
 Chassis_data position_data_pub_cmd{};
 
 TypedTopicPublisher<Chassis_data> chassis_data_pub("chassis_data");
@@ -67,9 +64,16 @@ bool imu_init = false;
 float chassis_yaw_rad{0};
 float imu_zero{0};
 
+Photogate front_up_judgement(GPIOG,GPIO_PIN_4,0.01f,1);
+Photogate hind_up_judgement(GPIOG,GPIO_PIN_8,0.01f,1);
+Photogate front_down_judgement(GPIOG,GPIO_PIN_6,0.01f,0);
+Photogate hind_down_judgement(GPIOG,GPIO_PIN_5,0.01f,0);
+
+
 OmniChassis OmniChassis_solve(Omni_Chassis,chassis_data_pub_cmd,OmniChassisParam);
 OmniChassisAxis OmniChassisAxis_solve(OmniChassis_solve);
-ChassisLift ChassisLift_solve(chassis_Lift,LiftDrive,chassis_data_pub_cmd);
+ChassisLift ChassisLift_solve(chassis_Lift,LiftDrive,chassis_data_pub_cmd,
+                              {&front_up_judgement,&hind_up_judgement,&front_down_judgement,&hind_down_judgement});
 
 TrajectTrack TrajectTrack_solve( {Control_Improvement::NONE},
                                  {},
@@ -106,12 +110,18 @@ void chassisTask(void *argument) {
 
         const bool was_locked = chassis_sub_cmd.mode == ChassisMode::LockAngle;
         const float last_target = chassis_sub_cmd.yaw;
-        if (chassis_cmd_sub.TryGet(&chassis_sub_cmd)) {}
         if (chassis_lift_cmd_sub.TryGet(&chassis_lift_sub_cmd)) {}
-
+        if (chassis_cmd_sub.TryGet(&chassis_sub_cmd)) {}
+        
         Position_Data_solution();
         ChassisDataProcess();
         
+        ChassisLift_solve.run(chassis_lift_sub_cmd);
+        if(chassis_lift_sub_cmd.mode != LiftControl::COLLAPSE){
+            chassis_sub_cmd.mode = ChassisMode::LockAngle;
+            chassis_sub_cmd.vx = ChassisLift_solve.getDriveSpeed()*cosf(chassis_data_pub_cmd.yaw);
+            chassis_sub_cmd.vy = ChassisLift_solve.getDriveSpeed()*sinf(chassis_data_pub_cmd.yaw);
+        }
         switch (chassis_sub_cmd.mode){
             case ChassisMode::LockAngle : {
                 // 换向时选最短路径，转动中按规划角展开反馈，避免跨 ±180° 跳变。
@@ -144,7 +154,10 @@ void chassisTask(void *argument) {
 
         // 无论有没有新命令，都持续执行解算
         // OmniChassis_solve.run(chassis_sub_cmd);
-        ChassisLift_solve.run(chassis_lift_sub_cmd);
+
+        chassis_lift_feedback = ChassisLift_solve.getfeedback();
+        chassis_lift_feedback_pub.Publish(chassis_lift_feedback);
+        
         vTaskDelayUntil(&currentTime, 1);
     }
 }
@@ -182,40 +195,12 @@ void Position_Data_solution(){
             position_data_pub_cmd = OmniChassis_solve.getPositionData();
         }
     }
-
-    // position_data_pub.Publish(position_data_pub_cmd);
 }
 
 
 extern USB_LidarPose usb_lidar_pose;
 static TypedTopicSubscriber<LidarPose> LidarPose_sub("lidar_pose", 8);
 static LidarPose LidarPose_sub_cmd{};
-// static TypedTopicSubscriber<Chassis_data> position_data_sub("position_data",8);
-// static Chassis_data position_data_sub_cmd;
-// void ChassisDataTask(void *argument) {
-//     TickType_t currentTime = xTaskGetTickCount();
-
-//     for(;;){
-//         if(chassis_imu_data_sub.TryGet(&chassis_imu_sub_msg)){
-//             if(!imu_init){
-//                 imu_zero = chassis_imu_sub_msg.yaw_rad;
-//                 imu_init = true;
-//             }
-//             chassis_yaw_rad = chassis_imu_sub_msg.yaw_rad - imu_zero;
-//         }
-//         // if(position_data_sub.TryGet(&position_data_sub_cmd));
-//         if(LidarPose_sub.TryGet(&LidarPose_sub_cmd)){
-//             chassis_data_pub_cmd.x = LidarPose_sub_cmd.x;
-//             chassis_data_pub_cmd.y = LidarPose_sub_cmd.y;
-//         }else {
-//             chassis_data_pub_cmd = position_data_pub_cmd;
-//         }
-//         chassis_data_pub_cmd = position_data_pub_cmd;
-//         chassis_data_pub_cmd.yaw = chassis_yaw_rad;
-//         chassis_data_pub.Publish(chassis_data_pub_cmd);
-//         vTaskDelayUntil(&currentTime, 1);
-//     }
-// }
 
 void ChassisDataProcess(){
 

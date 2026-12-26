@@ -116,13 +116,23 @@ typedef struct {
 // } pub_chassis_cmd;
 
 
+// typedef struct {
+//   float speed_x_{0};
+//   Control_Improvement improve;
+//   LiftState state_;
+//   std::optional<float> T = std::nullopt;
+// } pub_chassis_lift_cmd;
+
 typedef struct {
-  float speed_x_{0};
-  Control_Improvement improve;
-  LiftState state_;
-  std::optional<float> T = std::nullopt;
+  LiftControl mode;
+  LiftManualParam Manual_param;
 } pub_chassis_lift_cmd;
 
+typedef struct {
+  float drive_speed;
+  LiftState state;
+  bool is_auto_complete;
+} pub_chassis_lift_feedback;
 
 //Position模块数据结构体
 typedef struct {

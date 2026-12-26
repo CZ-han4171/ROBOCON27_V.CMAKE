@@ -2,6 +2,7 @@
 #include "bsp_dwt.h"
 #include "chassis_lift_solution.hpp"
 #include "chassis_solution.hpp"
+#include "chassis_types.hpp"
 #include "host_msgs.hpp"
 #include "main.h"
 #include "control_task.h"
@@ -38,6 +39,7 @@ extern pub_chassis_cmd chassis_raw_cmd;
 extern pub_chassis_cmd chassis_traget_cmd;
 extern pub_chassis_lift_cmd chassis_lift_pub_cmd;
 extern pub_chassis_lift_cmd chassis_lift_raw_cmd;
+extern pub_chassis_lift_feedback chassis_lift_feedback;
 extern float control_dt;
 
 extern ChassisLift ChassisLift_solve;
@@ -71,18 +73,18 @@ uint8_t Stair_max{1};
 float HoldingUp_Tigger_distance{0.25f};
 float HoldingUp_position;
 
-Photogate front_up_judgement(GPIOG,GPIO_PIN_4,0.01f,1);
-Photogate hind_up_judgement(GPIOG,GPIO_PIN_8,0.01f,1);
-Photogate front_down_judgement(GPIOG,GPIO_PIN_6,0.05f,0);
-Photogate hind_down_judgement(GPIOG,GPIO_PIN_5,0.05f,0);
+// Photogate front_up_judgement(GPIOG,GPIO_PIN_4,0.01f,1);
+// Photogate hind_up_judgement(GPIOG,GPIO_PIN_8,0.01f,1);
+// Photogate front_down_judgement(GPIOG,GPIO_PIN_6,0.05f,0);
+// Photogate hind_down_judgement(GPIOG,GPIO_PIN_5,0.05f,0);
 
 extern OmniChassisAxis<4> OmniChassisAxis_solve;
 bool chassis_finish_last = false;
 void RM_Data_process(){
-    front_up_judgement.Update();
-    hind_up_judgement.Update();
-    front_down_judgement.Update();
-    hind_down_judgement.Update();
+    // front_up_judgement.Update();
+    // hind_up_judgement.Update();
+    // front_down_judgement.Update();
+    // hind_down_judgement.Update();
     
 
     if(control_rm_cmd.swB != control_rm_last_cmd.swB){
@@ -197,109 +199,61 @@ void Stairs_process(){
         else if(control_rm_cmd.swD == RM_2_POS_SW_State_t::UP)is_auto_stair = false;
     }
 
-    LiftState state_tmp = ChassisLift_solve.getLiftState();
-    static bool is_Up = true;
     if(is_stair_mode){
-        chassis_pub_cmd.mode = ChassisMode::LockAngle;
-        chassis_pub_cmd.vx = JoyToVelocity(control_rm_cmd.joyLVert, kJoyDeadZoneLeft, MAX_VELOCITY_STAIR);
-        chassis_pub_cmd.vy =-JoyToVelocity(control_rm_cmd.joyLHori, kJoyDeadZoneLeft, MAX_VELOCITY_STAIR);
-        chassis_pub_cmd.x = Chassis_actual_data.x;
-        chassis_pub_cmd.y = Chassis_actual_data.y;
-        chassis_lift_pub_cmd.speed_x_ = chassis_pub_cmd.vx * cosf(Chassis_actual_data.yaw) + 
-                                        chassis_pub_cmd.vy * sinf(Chassis_actual_data.yaw);
-        if(control_rm_last_cmd.swA == RM_2_POS_SW_State_t::UP){
-            chassis_lift_pub_cmd.improve = Control_Improvement::COSPLAN;
-            chassis_lift_pub_cmd.state_ = LiftState::Crouh;
-            chassis_lift_pub_cmd.T = 0.5f;
-        }else if(control_rm_cmd.swE != control_rm_last_cmd.swE){
-            if(control_rm_cmd.swE == RM_2_POS_SW_State_t::DOWN){
-                if(state_tmp == LiftState::Crouh){
-                    chassis_lift_pub_cmd.improve = Control_Improvement::COSPLAN;
-                    chassis_lift_pub_cmd.state_ = LiftState::HoldUp;
-                    chassis_lift_pub_cmd.T = 1.5f;
-                }else{
-                    chassis_lift_pub_cmd.improve = Control_Improvement::COSPLAN;
-                    chassis_lift_pub_cmd.state_ = LiftState::Crouh;
-                    chassis_lift_pub_cmd.T = 1.5f;
-                }
-            }
-        }else if(is_auto_stair == true){
-            if(state_tmp == LiftState::HoldUp){
-                if(front_up_judgement.getRisingEdge()){
-                    chassis_lift_pub_cmd.improve = Control_Improvement::SPEEDPLAN;
-                    chassis_lift_pub_cmd.state_ = LiftState::HindHold;
-                    is_Up = true;
-                }
-            }else if(state_tmp == LiftState::HindHold){
-                if(hind_up_judgement.getRisingEdge() && is_Up == true){
-                    chassis_lift_pub_cmd.improve = Control_Improvement::SPEEDPLAN;
-                    chassis_lift_pub_cmd.state_ = LiftState::Crouh;
-                }else if(front_down_judgement.getRisingEdge() && is_Up == false){
-                    // chassis_lift_pub_cmd.state_ = LiftState::HoldUp;
-                    // chassis_lift_pub_cmd.T = 0.42f;
-                }
-            }else if(state_tmp == LiftState::Crouh){
-                if(hind_down_judgement.getRisingEdge()){
-                    // chassis_lift_pub_cmd.state_ = LiftState::HindHold;
-                    // chassis_lift_pub_cmd.T = 0.42f;
-                    // is_Up = false;
-                }
-            }    
-        }else if(is_auto_stair == false){
+        if(is_auto_stair){
             if(control_rm_cmd.trimLeft != control_rm_last_cmd.trimLeft){
                 if(control_rm_cmd.trimLeft == RM_Trim_State_t::UP){
-                    if(state_tmp == LiftState::Crouh){
-                        chassis_lift_pub_cmd.improve = Control_Improvement::COSPLAN;
-                        chassis_lift_pub_cmd.state_ = LiftState::HindHold;
-                        chassis_lift_pub_cmd.T = 1.5f;
-                    }else if(state_tmp == LiftState::FrontHold){
-                        chassis_lift_pub_cmd.improve = Control_Improvement::COSPLAN;
-                        chassis_lift_pub_cmd.state_ = LiftState::HoldUp;
-                        chassis_lift_pub_cmd.T = 1.5f;
+                    chassis_lift_pub_cmd.mode = LiftControl::AUTOUP;
+                }else if(control_rm_cmd.trimLeft == RM_Trim_State_t::DOWN){
+                    chassis_lift_pub_cmd.mode = LiftControl::AUTODOWN;
+                }
+            }
+        }else{
+            if(chassis_lift_pub_cmd.mode == LiftControl::COLLAPSE){
+                chassis_lift_pub_cmd.Manual_param.traget = LiftState::Crouh;
+            }
+            chassis_lift_pub_cmd.mode = LiftControl::MANUAL;
+            chassis_pub_cmd.mode = ChassisMode::LockAngle;
+            chassis_pub_cmd.vx = JoyToVelocity(control_rm_cmd.joyLVert, kJoyDeadZoneLeft, MAX_VELOCITY_STAIR_HIGHT);
+            chassis_pub_cmd.vy =-JoyToVelocity(control_rm_cmd.joyLHori, kJoyDeadZoneLeft, MAX_VELOCITY_STAIR_HIGHT);
+            chassis_pub_cmd.x = Chassis_actual_data.x;
+            chassis_pub_cmd.y = Chassis_actual_data.y;
+            chassis_lift_pub_cmd.Manual_param.drive_speed = chassis_pub_cmd.vx * cosf(Chassis_actual_data.yaw) + 
+                                                            chassis_pub_cmd.vy * sinf(Chassis_actual_data.yaw);
+
+            if(control_rm_cmd.trimLeft != control_rm_last_cmd.trimLeft){
+                if(control_rm_cmd.trimLeft == RM_Trim_State_t::UP){
+                    if(chassis_lift_feedback.state == LiftState::Crouh){
+                        chassis_lift_pub_cmd.Manual_param.traget = LiftState::HindHold;
+                    }else if(chassis_lift_feedback.state == LiftState::FrontHold){
+                        chassis_lift_pub_cmd.Manual_param.traget = LiftState::HoldUp;
                     }
                 }else if(control_rm_cmd.trimLeft == RM_Trim_State_t::DOWN){
-                    if(state_tmp == LiftState::HoldUp){
-                        chassis_lift_pub_cmd.improve = Control_Improvement::COSPLAN;
-                        chassis_lift_pub_cmd.state_ = LiftState::FrontHold;
-                        chassis_lift_pub_cmd.T = 1.5f;
-                    }else if(state_tmp == LiftState::HindHold){
-                        chassis_lift_pub_cmd.improve = Control_Improvement::COSPLAN;
-                        chassis_lift_pub_cmd.state_ = LiftState::Crouh;
-                        chassis_lift_pub_cmd.T = 1.5f;
+                    if(chassis_lift_feedback.state == LiftState::HoldUp){
+                        chassis_lift_pub_cmd.Manual_param.traget = LiftState::FrontHold;
+                    }else if(chassis_lift_feedback.state == LiftState::HindHold){
+                        chassis_lift_pub_cmd.Manual_param.traget = LiftState::Crouh;
                     }
                 }
             }else if(control_rm_cmd.trimRight != control_rm_last_cmd.trimRight){
                 if(control_rm_cmd.trimRight == RM_Trim_State_t::UP){
-                    if(state_tmp == LiftState::Crouh){
-                        chassis_lift_pub_cmd.improve = Control_Improvement::COSPLAN;
-                        chassis_lift_pub_cmd.state_ = LiftState::FrontHold;
-                        chassis_lift_pub_cmd.T = 1.5f;
-                    }else if(state_tmp == LiftState::HindHold){
-                        chassis_lift_pub_cmd.improve = Control_Improvement::COSPLAN;
-                        chassis_lift_pub_cmd.state_ = LiftState::HoldUp;
-                        chassis_lift_pub_cmd.T = 1.5f;
+                    if(chassis_lift_feedback.state == LiftState::Crouh){
+                        chassis_lift_pub_cmd.Manual_param.traget = LiftState::FrontHold;
+                    }else if(chassis_lift_feedback.state == LiftState::HindHold){
+                        chassis_lift_pub_cmd.Manual_param.traget = LiftState::HoldUp;
                     }
                 }else if(control_rm_cmd.trimRight == RM_Trim_State_t::DOWN){
-                    if(state_tmp == LiftState::FrontHold){
-                        chassis_lift_pub_cmd.improve = Control_Improvement::COSPLAN;
-                        chassis_lift_pub_cmd.state_ = LiftState::Crouh;
-                        chassis_lift_pub_cmd.T = 1.5f;
-                    }else if(state_tmp == LiftState::HoldUp){
-                        chassis_lift_pub_cmd.improve = Control_Improvement::COSPLAN;
-                        chassis_lift_pub_cmd.state_ = LiftState::HindHold;
-                        chassis_lift_pub_cmd.T = 1.5f;
+                    if(chassis_lift_feedback.state == LiftState::FrontHold){
+                        chassis_lift_pub_cmd.Manual_param.traget = LiftState::Crouh;
+                    }else if(chassis_lift_feedback.state == LiftState::HoldUp){
+                        chassis_lift_pub_cmd.Manual_param.traget = LiftState::HindHold;
                     }
                 }
             }
         }
-        
-    }else{
-        chassis_lift_pub_cmd.improve = Control_Improvement::COSPLAN;
-        chassis_lift_pub_cmd.speed_x_ = 0.0f;
-        chassis_lift_pub_cmd.state_ = LiftState::Collapse;
-        chassis_lift_pub_cmd.T = 1.5f;
+    }else {
+        chassis_lift_pub_cmd.mode = LiftControl::COLLAPSE;
     }
-    
 };
 
 extern uart_LandPicker_cmd land_picker;

@@ -66,6 +66,9 @@ TypedTopicPublisher<pub_chassis_lift_cmd> chassis_lift_data_pub("chassis_lift_cm
 pub_chassis_lift_cmd chassis_lift_pub_cmd{};
 pub_chassis_lift_cmd chassis_lift_raw_cmd{};
 
+static TypedTopicSubscriber<pub_chassis_lift_feedback> chassis_lift_feedback_sub("chassis_lift_feedback",8);
+pub_chassis_lift_feedback chassis_lift_feedback;
+
 //debug begin
 // ControlOptimizer<1> chassis_omega_optimizer;
 // PidParam track_omega{5.30f,0.3f,0.55f,MAX_VELOCITY_ANGULAR*0.75,0.5f*kDegToRad,Integral_Limit};
@@ -86,6 +89,10 @@ void controlInit() {
     }
 
     if (!ctrl_chassis_data_sub.IsValid()){
+        return;
+    }
+
+    if (!chassis_lift_feedback_sub.IsValid()){
         return;
     }
 }
@@ -123,14 +130,8 @@ void controlTask(void *argument) {
             control_rm_cmd.joyRHori = kJoyCenter;
             control_rm_cmd.joyRVert = kJoyCenter;
         }
-        // if(imu_data_sub.TryGet(&imu_sub_msg)){
-        //     if(!imu_init){
-        //         imu_zero = imu_sub_msg.yaw_rad;
-        //         imu_init = true;
-        //     }
-        //     chassis_yaw = imu_sub_msg.yaw_rad - imu_zero;
-        // }
         if(ctrl_chassis_data_sub.TryGet(&Chassis_actual_data)){}
+        if(chassis_lift_feedback_sub.TryGet(&chassis_lift_feedback)){}
 
         RM_Data_process();
         // 失联时摇杆回中仍会保持锁角，切回零速度以停止转向。

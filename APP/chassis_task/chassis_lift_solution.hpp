@@ -19,6 +19,7 @@
 #include "robot_params.hpp"
 #include "ControlOptimize.hpp"
 #include "Encoder.hpp"
+#include "photogate.hpp"
 #include "Motor.hpp"
 #include "MotorControl.hpp"
 #include "pid_controller.hpp"
@@ -47,13 +48,32 @@ public:
         MitCtrl
     };
 
+    enum class AutoUpState : size_t {
+        StepOne,
+        StepTwo,
+        StepThree,
+        StepFour,
+        StepFive,
+    };
+
+    enum class AutoDownState : size_t {
+        StepOne,
+        StepTwo,
+        StepThree,
+        StepFour,
+        StepFive,
+        StepSix,
+    };
+
     ChassisLift( GeneralAxis<2,4> &Lift_legs , 
                  GeneralAxis<1,2> &Lift_Drive,
                  Chassis_data& chassis_data_in,
+                 std::array<Photogate* ,4> photogates,
                  const Geometry &geometry = Geometry())
                 :Lift_Legs_{Lift_legs},
                  Lift_Drive_{Lift_Drive},
                  chassis_data_in_{chassis_data_in},
+                 photogates_{photogates},
                  geometry_{geometry}{
     }
 
@@ -63,8 +83,9 @@ public:
         const float kCosYaw = cosf(chassis_data_in.yaw);
         const float kSinYaw = sinf(chassis_data_in.yaw);
 
-        const float rad_s_to_mps = geometry_.wheel_diameter_m / 2.0f;
-        const float vx_body = drive_actual_speed_m_s*rad_s_to_mps;
+        // const float rad_s_to_mps = geometry_.wheel_diameter_m / 2.0f;
+        // const float vx_body = drive_actual_rad_s*rad_s_to_mps;
+        const float vx_body = drive_actual_speed_m_s;
         const float vy_body = 0.0f;
         const float w_body  = 0.0f;
 
@@ -81,14 +102,42 @@ public:
 
     void run(const pub_chassis_lift_cmd &cmd){
         dt = DWT_GetDeltaT(&DWT_CNT);
-        drive_traget_speed_m_s = 2.0f*cmd.speed_x_/geometry_.wheel_diameter_m;
-        Lift_Legs_.optimizer_.ConfigImprovement(cmd.improve);
-        lift_traget_state_ = cmd.state_;
-        complete_time = cmd.T;
 
+        for( std::size_t i = 0 ; i < 4 ; ++i ){
+            photogates_[i]->Update();
+        }
+        switch (cmd.mode) {
+            case LiftControl::AUTOUP:{
+                AutoUpSolve(cmd);
+                break;
+            }
+            case LiftControl::AUTODOWN:{
+                AutoDownSolve(cmd);
+                break;
+            }
+            case LiftControl::MANUAL:{
+                improvement_ = Control_Improvement::COSPLAN;
+                lift_traget_state_ = cmd.Manual_param.traget;
+                complete_time = 1.5f;
+                drive_traget_speed_m_s = cmd.Manual_param.drive_speed;
+                break;
+            }
+            case LiftControl::COLLAPSE:{
+                improvement_ = Control_Improvement::COSPLAN;
+                lift_traget_state_ = LiftState::Collapse;
+                complete_time = 1.0f;
+                drive_traget_speed_m_s = 0.0f;
+                break;
+            }
+            default:
+                break;
+        }
+
+        Lift_Legs_.optimizer_.ConfigImprovement(improvement_);
         Lift_Legs_.setAxisPos(Lift_state_to_height[lift_traget_state_],complete_time);
         // Lift_Legs_.setAxisSpeed({0.0f,0.0f});
-        Lift_Drive_.setAxisSpeed({drive_traget_speed_m_s});
+        drive_traget_rad_s = 2.0f*drive_traget_speed_m_s/geometry_.wheel_diameter_m;
+        Lift_Drive_.setAxisSpeed({drive_traget_rad_s});
 
         front_leg_actual_height_m = Lift_Legs_.getAxisPos()[0];
         hind_leg_actual_height_m = Lift_Legs_.getAxisPos()[1];
@@ -98,11 +147,17 @@ public:
             lift_actual_state_ = LiftState::Running;
         }
 
-        drive_actual_speed_m_s = Lift_Drive_.getAxisSpeed()[0];
-
+        drive_actual_rad_s = Lift_Drive_.getAxisSpeed()[0];
+        drive_actual_speed_m_s = drive_actual_rad_s*geometry_.wheel_diameter_m/2.0f;
         chassis_data_out_ = forwardKinematics(chassis_data_in_);
+
+        feedback_.state = lift_actual_state_;
+        feedback_.drive_speed = drive_actual_speed_m_s;
+
+        cmd_last_ = cmd;
     }
 
+    float getDriveSpeed(){ return drive_traget_speed_m_s; }
 
     LiftState getLiftState(){ return lift_actual_state_; }
     LiftState getAimLiftState(){ return lift_traget_state_; }
@@ -110,12 +165,131 @@ public:
     Chassis_data getPositionData(){ return chassis_data_out_; }
     Chassis_data getChassisData(){ return chassis_data_in_; }
 
+    pub_chassis_lift_feedback getfeedback(){ return feedback_;}
+
 private:
+    void AutoUpSolve(const pub_chassis_lift_cmd &cmd){
+        float traget_speed;
+
+        if(cmd.mode != cmd_last_.mode){
+            feedback_.is_auto_complete = false;
+            lift_auto_up_state_ = AutoUpState::StepOne;
+            improvement_ = Control_Improvement::COSPLAN;
+            lift_traget_state_ = LiftState::Crouh;
+            complete_time = 0.5f;
+        }
+        if(lift_auto_up_state_ == AutoUpState::StepOne){
+            traget_speed = MAX_VELOCITY_STAIR_HIGHT;
+
+            if(fabsf(drive_traget_speed_m_s - MAX_VELOCITY_STAIR_HIGHT) <= 0.01f){
+                if(lift_actual_state_ == LiftState::Crouh){
+                    improvement_ = Control_Improvement::COSPLAN;
+                    lift_traget_state_ = LiftState::HoldUp;
+                    complete_time = 1.0f;
+                }
+            }
+            if(photogates_[0]->getRisingEdge()){
+                if(lift_actual_state_ == LiftState::HoldUp){
+                    improvement_ = Control_Improvement::SPEEDPLAN;
+                    lift_traget_state_ = LiftState::HindHold;
+                    lift_auto_up_state_ = AutoUpState::StepTwo;
+                }
+            }
+        }else if(lift_auto_up_state_ == AutoUpState::StepTwo){
+            traget_speed = MAX_VELOCITY_STAIR_LOW;
+            if(lift_actual_state_ == LiftState::HindHold){
+                lift_auto_up_state_ = AutoUpState::StepThree;
+            }
+        }else if(lift_auto_up_state_ == AutoUpState::StepThree){
+            traget_speed = MAX_VELOCITY_STAIR_HIGHT;
+            if(photogates_[1]->getRisingEdge()){
+                improvement_ = Control_Improvement::SPEEDPLAN;
+                lift_traget_state_ = LiftState::Crouh;
+                lift_auto_up_state_ = AutoUpState::StepFour;
+            }
+        }else if(lift_auto_up_state_ == AutoUpState::StepFour){
+            traget_speed = MAX_VELOCITY_STAIR_LOW;
+            if(lift_actual_state_ == LiftState::Crouh){
+                lift_auto_up_state_ = AutoUpState::StepFive;
+            }
+        }else if(lift_auto_up_state_ == AutoUpState::StepFive){
+            traget_speed = 0.0f;
+            if(fabsf(drive_traget_speed_m_s) <= 0.01f &&
+               fabsf(drive_actual_speed_m_s) <= 0.01f ) feedback_.is_auto_complete = true;
+        }
+        float delat = traget_speed - drive_traget_speed_m_s;
+        if(fabsf(delat) > MAX_ACCELERATION_STAIR*dt)delat = sign(delat)*MAX_ACCELERATION_STAIR*dt;
+        drive_traget_speed_m_s += delat;
+    };
+
+    void AutoDownSolve(const pub_chassis_lift_cmd &cmd){
+        float traget_speed;
+
+        if(cmd.mode != cmd_last_.mode){
+            feedback_.is_auto_complete = false;
+            lift_auto_down_state_ = AutoDownState::StepOne;
+            improvement_ = Control_Improvement::COSPLAN;
+            lift_traget_state_ = LiftState::Crouh;
+            complete_time = 0.5f;
+        }
+        if(lift_auto_down_state_ == AutoDownState::StepOne){
+            traget_speed = -MAX_VELOCITY_STAIR_HIGHT;
+
+            if(photogates_[3]->getRisingEdge()){
+                if(lift_actual_state_ == LiftState::Crouh){
+                    improvement_ = Control_Improvement::SPEEDPLAN;
+                    lift_traget_state_ = LiftState::HindHold;
+                    lift_auto_down_state_ = AutoDownState::StepTwo;
+                }
+            }
+        }else if(lift_auto_down_state_ == AutoDownState::StepTwo){
+            traget_speed = -MAX_VELOCITY_STAIR_LOW;
+            if(lift_actual_state_ == LiftState::HindHold){
+                lift_auto_down_state_ = AutoDownState::StepThree;
+            }
+        }else if(lift_auto_down_state_ == AutoDownState::StepThree){
+            traget_speed = -MAX_VELOCITY_STAIR_HIGHT;
+            if(photogates_[2]->getRisingEdge()){
+                improvement_ = Control_Improvement::SPEEDPLAN;
+                lift_traget_state_ = LiftState::HoldUp;
+                lift_auto_down_state_ = AutoDownState::StepFour;
+            }
+        }else if(lift_auto_down_state_ == AutoDownState::StepFour){
+            traget_speed = -MAX_VELOCITY_STAIR_LOW;
+            if(lift_actual_state_ == LiftState::HoldUp){
+                lift_auto_down_state_ = AutoDownState::StepFive;
+            }
+        }else if(lift_auto_down_state_ == AutoDownState::StepFive){
+            traget_speed = -MAX_VELOCITY_STAIR_HIGHT;
+            if(!photogates_[0]->getDetect()){
+                improvement_ = Control_Improvement::COSPLAN;
+                lift_traget_state_ = LiftState::Crouh;
+                complete_time = 1.0f;
+                lift_auto_down_state_ = AutoDownState::StepSix;
+            }
+        }else if(lift_auto_down_state_ == AutoDownState::StepSix){
+            traget_speed = 0.0f;
+            if(fabsf(drive_traget_speed_m_s) <= 0.01f &&
+               fabsf(drive_actual_speed_m_s) <= 0.01f &&
+               lift_actual_state_ == LiftState::Crouh){
+                feedback_.is_auto_complete = true;
+            }
+        }
+        float delat = traget_speed - drive_traget_speed_m_s;
+        if(fabsf(delat) > MAX_ACCELERATION_STAIR*dt)delat = sign(delat)*MAX_ACCELERATION_STAIR*dt;
+        drive_traget_speed_m_s += delat;
+    };
+
     GeneralAxis<2,4>& Lift_Legs_;
     GeneralAxis<1,2>& Lift_Drive_;
     Chassis_data& chassis_data_in_;
+    std::array<Photogate* ,4> photogates_;
     Geometry geometry_{};
 
+    pub_chassis_lift_cmd cmd_last_;
+    pub_chassis_lift_feedback feedback_;
+
+    Control_Improvement improvement_;
     
     Chassis_data chassis_data_out_{};
     
@@ -128,6 +302,8 @@ private:
     MitParam mit_hind_leg_{};
     float drive_traget_speed_m_s = 0.0f;
     float drive_actual_speed_m_s = 0.0f;
+    float drive_traget_rad_s = 0.0f;
+    float drive_actual_rad_s = 0.0f;
 
     std::optional<float> complete_time = std::nullopt;
 
@@ -136,6 +312,9 @@ private:
 
     LiftState lift_traget_state_last_;
     LiftState lift_actual_state_last_;
+
+    AutoUpState lift_auto_up_state_;
+    AutoDownState lift_auto_down_state_;
 
     ControlMode LiftControlMode_ = PosCtrl;
     ControlMode DriveControlMode_ = SpeedCtrl;
