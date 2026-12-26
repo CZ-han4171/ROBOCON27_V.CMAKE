@@ -33,7 +33,7 @@
 #include "rm_pocket.hpp"
 #include "pm20s.hpp"
 #include "tim.h"
-#include "WitMotionImu.hpp"
+#include "HWT101CT.hpp"
 #include "topics.hpp"
 #include "topic_pool.h"
 #include "usart.h"
@@ -128,7 +128,7 @@ osSemaphoreId_t uart5_rx_semphore = NULL;
 
 
 // IMU姿态传感器解析器 及 Topic发布者
-WitMotionImu wit_imu;
+HWT101CT hwt_imu;
 TypedTopicPublisher<pub_imu_data> imu_data_pub("imu_data");
 pub_imu_data imu_msg{};
 
@@ -517,6 +517,8 @@ void usbCdcSendTask(void *argument) {
 
 void uart2RxProcessTask(void *argument) {
   (void)argument;
+  hwt_imu.init();
+  bool gyro_updated = false;
 
   for (;;) {
     (void)osSemaphoreAcquire(uart2_rx_semphore, osWaitForever);
@@ -525,14 +527,19 @@ void uart2RxProcessTask(void *argument) {
     while (uart2_port.Read(packet)) {
       // 逐字节喂给IMU协议解析器
       for (uint16_t i = 0; i < packet.len; ++i) {
-        uint8_t frame_type = wit_imu.processByte(packet.data[i]);
-        if (frame_type == 0x53) {
-          // 一帧角度数据解析完毕，发布到Topic总线
-          const auto &data = wit_imu.getImuData();
+        const uint8_t frame_type = hwt_imu.processByte(packet.data[i]);
+        if (frame_type == HWT101CT::kFrameIdGyro) {
+          gyro_updated = true;
+        } else if (frame_type == HWT101CT::kFrameIdAngle) {
+          // 以航向帧为发布时机，避免仅收到角速度时用默认航向初始化底盘。
+          const auto &data = hwt_imu.getData();
           imu_msg.yaw_rad = data.yaw_rad;
-          imu_msg.pitch_rad = data.pitch_rad;
-          imu_msg.roll_rad = data.roll_rad;
+          imu_msg.gyro_z_raw_rad_s = data.gyro_z_raw_rad_s;
+          imu_msg.gyro_z_rad_s = data.gyro_z_rad_s;
+          imu_msg.version = data.version;
+          imu_msg.gyro_updated = gyro_updated;
           imu_data_pub.Publish(imu_msg);
+          gyro_updated = false;
         }
       }
     }
