@@ -16,12 +16,16 @@ extern uart_SkyAndBallPicker_cmd sky_ball_picker;
 extern uart_BoardDone board_done;
 extern float control_dt;
 
+inline constexpr float kLandTimeout_s = 5.0f;
+inline constexpr float kSkyTimeout_s  = 10.0f;
 
-struct AutoContext {
-    uint8_t  step = 0;         // 当前 kRoute 下标
-    float    timer = 0.0f;     // Delay 用
-    uint32_t done_base = 0;    // 发完要等done的计数线
-    bool     armed = false;    
+struct AutoContext
+{
+    uint8_t step = 0;       // 当前 kRoute 下标
+    float timer = 0.0f;     // Delay 用
+    uint32_t done_base = 0; // 发完要等done的计数线
+    bool armed = false;
+    float wait_t = 0.0f;
 };
 
 using AutoM = hfsm2::MachineT<hfsm2::Config::ContextT<AutoContext&>>;
@@ -42,8 +46,26 @@ void send_action(PickAction a) {
     }
 }
 
+inline float action_timeout_s(PickAction a) {
+    switch (a) {
+        case PickAction::Land_41:
+        case PickAction::Land_43:
+        case PickAction::Land_44:
+        case PickAction::Land_45: return kLandTimeout_s;
+        case PickAction::Sky_11:
+        case PickAction::Sky_12:  return kSkyTimeout_s;
+        case PickAction::None:
+        default:                  return kLandTimeout_s;
+    }
+}
+
 inline bool done_arrived(const AutoContext& ctx) {
     return board_done.getCount() != ctx.done_base;       
+}
+
+inline bool wait_timeout(AutoContext& ctx, float limit_s) {
+    ctx.wait_t += control_dt;
+    return ctx.wait_t >= limit_s;
 }
 
 template <class TControl>
@@ -64,6 +86,7 @@ struct Move : AutoFSM::State {
     AutoContext& ctx = control.context();             // 拿到共享数据
     const RouteStep& r = kRoute[ctx.step];            // 当前步的数据
     if (r.wait_enter_done) ctx.done_base = board_done.getCount();
+    ctx.wait_t = 0.0f;
     if (r.on_enter != PickAction::None) send_action(r.on_enter);
     ctx.armed = false;                               
 }
@@ -82,7 +105,7 @@ struct Move : AutoFSM::State {
     }
     if (!OmniChassisAxis_solve.getAxisfinish()) return;    
 
-    if (r.wait_enter_done && !done_arrived(ctx)) return; 
+    if (r.wait_enter_done && !done_arrived(ctx)) { if (!wait_timeout(ctx, action_timeout_s(r.on_enter))) return;}
     if (r.type == StepType::Climb){ control.changeTo<Climb>(); return; }
     if (r.on_arrive_1 != PickAction::None){ control.changeTo<Arrive1>(); return; }
     auto_after_arrive(ctx, r, control);
@@ -94,12 +117,13 @@ void enter(PlanControl& control) {
     AutoContext& ctx = control.context();
     const RouteStep& r = kRoute[ctx.step];
     ctx.done_base = board_done.getCount();  
+    ctx.wait_t = 0.0f;
     send_action(r.on_arrive_1);             
 }
  void update(FullControl& control) {
     AutoContext& ctx = control.context();
     const RouteStep& r = kRoute[ctx.step];
-    if (r.wait_arrive_done && !done_arrived(ctx)) return;  
+    if (r.wait_arrive_done && !done_arrived(ctx)){ if (!wait_timeout(ctx, action_timeout_s(r.on_arrive_1))) return;}
     if (r.on_arrive_2 != PickAction::None) { control.changeTo<Arrive2>(); return; }
     auto_after_arrive(ctx, r, control);
 }
@@ -110,12 +134,13 @@ struct Arrive2 : AutoFSM::State {
     AutoContext& ctx = control.context();
     const RouteStep& r = kRoute[ctx.step];
     ctx.done_base = board_done.getCount();  
+    ctx.wait_t = 0.0f;          
     send_action(r.on_arrive_2);             
 }
  void update(FullControl& control) {
     AutoContext& ctx = control.context();
     const RouteStep& r = kRoute[ctx.step];
-    if (r.wait_arrive_done && !done_arrived(ctx)) return;
+    if (r.wait_arrive_done && !done_arrived(ctx)){if (!wait_timeout(ctx, action_timeout_s(r.on_arrive_2))) return;}
     auto_after_arrive(ctx, r, control);
 }
 };
