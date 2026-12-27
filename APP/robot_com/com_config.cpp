@@ -34,6 +34,7 @@
 #include "pm20s.hpp"
 #include "tim.h"
 #include "WitMotionImu.hpp"
+#include "LaserRanger.hpp"
 #include "topics.hpp"
 #include "topic_pool.h"
 #include "usart.h"
@@ -63,6 +64,7 @@ osThreadId_t uart3ProcessTaskHandle;
 osThreadId_t uart3SendTaskHandle;
 osThreadId_t uart4ProcessTaskHandle;
 osThreadId_t uart5ProcessTaskHandle;
+osThreadId_t uart6ProcessTaskHandle;
 osThreadId_t DebugSerialTaskHandle;
 osThreadId_t usbcdcProcessTaskHandle;
 osThreadId_t usbcdcSendTaskHandle;
@@ -102,6 +104,19 @@ UartPort uart2_port(&huart2, DMA_USE::DMA_on, uart2_rx_dma, sizeof(uart2_rx_dma)
                     sizeof(uart2_tx_dma), onUart2RxCb, nullptr);
 osSemaphoreId_t uart2_rx_semphore = NULL;
 
+
+// ---------------------------
+// ------激光测距（USART6）---
+// ---------------------------
+void onUart6RxCb(const uint8_t *data, size_t len, void *user);
+extern UART_HandleTypeDef huart6;
+
+DMA_BUFFER_ATTR static uint8_t uart6_rx_dma[128];
+DMA_BUFFER_ATTR static uint8_t uart6_tx_dma[128];
+UartPort uart6_port(&huart6, DMA_USE::DMA_on, uart6_rx_dma, sizeof(uart6_rx_dma), uart6_tx_dma,
+                    sizeof(uart6_tx_dma), onUart6RxCb, nullptr);
+osSemaphoreId_t uart6_rx_semphore = NULL;
+
 // ---------------------------
 // ------板间通讯（USART4）---
 // ---------------------------
@@ -131,6 +146,26 @@ osSemaphoreId_t uart5_rx_semphore = NULL;
 WitMotionImu wit_imu;
 TypedTopicPublisher<pub_imu_data> imu_data_pub("imu_data");
 pub_imu_data imu_msg{};
+
+// 激光测距（基于uart6）
+LaserRanger laser;
+TypedTopicPublisher<pub_laser_range> laser_data_pub("laser_range");
+pub_laser_range laser_msg{};
+void laserStart() {
+  osDelay(500);           
+  uint8_t buf[8];
+  uint8_t n = LaserRanger::buildStartCmd(buf);
+  if (n) (void)uart6_port.write(buf, n);
+}
+void laserStop()  { uint8_t buf[8]; uint8_t n = LaserRanger::buildStopCmd(buf);    if (n) (void)uart6_port.write(buf, n); }
+void laserSetFreq(uint8_t hz){ uint8_t buf[8]; uint8_t n = LaserRanger::buildFreqCmd(buf, hz); if (n) (void)uart6_port.write(buf, n); }
+void laserSetRange(uint8_t meters){ uint8_t buf[8]; uint8_t n = LaserRanger::buildRangeCmd(buf, meters); if (n) (void)uart6_port.write(buf, n); }
+void laserSetResolution(uint8_t resolution) {
+  laser.setResolution(resolution);
+  uint8_t buf[8];
+  uint8_t n = LaserRanger::buildResolutionCmd(buf, resolution);
+  if (n) (void)uart6_port.write(buf, n);
+}
 
 // rm pocket控制器（基于uart3）
 rmPocket rm_pocket;
@@ -195,10 +230,18 @@ uint8_t comServiceInit() {
   if (uart5_rx_semphore == NULL || uart5_port.startRx() != HAL_OK) {
     return 1;
   }
+  
+  uart6_rx_semphore = osSemaphoreNew(1, 0, NULL);
+  if (uart6_rx_semphore == NULL || uart6_port.startRx() != HAL_OK) {
+    return 1;
+  }
 
   // position模块初始化
   position.init();
-
+  
+  //激光测距模块初始化
+  laser.init();
+  
   // usb 外设
   usbcdc_rx_semphore = osSemaphoreNew(1, 0, NULL);
   if (usbcdc_rx_semphore == NULL) {
@@ -234,6 +277,13 @@ void onUart5RxCb(const uint8_t *data, size_t len, void *user) {
   (void)user;
   if (data != nullptr && len > 0 && uart5_rx_semphore != NULL) {
     (void)osSemaphoreRelease(uart5_rx_semphore);
+  }
+}
+
+void onUart6RxCb(const uint8_t *data, size_t len, void *user) {
+  (void)user;
+  if (data != nullptr && len > 0 && uart6_rx_semphore != NULL) {
+    (void)osSemaphoreRelease(uart6_rx_semphore);
   }
 }
 
@@ -414,6 +464,28 @@ void uart5RxProcessTask(void *argument) {
   for(;;)
   {
     osDelay(osWaitForever);
+  }
+}
+
+void uart6RxProcessTask(void *argument) {
+   (void)argument;
+
+  for (;;) {
+    (void)osSemaphoreAcquire(uart6_rx_semphore, osWaitForever);
+
+    UartPort::Packet packet{};
+    while (uart6_port.Read(packet)) {
+      for (uint16_t i = 0; i < packet.len; ++i) {
+        uint8_t frame_type = laser.processByte(packet.data[i]);
+        if (frame_type == 1) {
+          const auto &data = laser.getData();
+          laser_msg.distance_mm = data.distance_mm;
+          laser_msg.valid = data.valid;
+          laser_data_pub.Publish(laser_msg);
+        }
+      }
+    }
+
   }
 }
 

@@ -41,6 +41,7 @@ extern osThreadId_t uart2ProcessTaskHandle;
 extern osThreadId_t uart3ProcessTaskHandle;
 extern osThreadId_t uart4ProcessTaskHandle;
 extern osThreadId_t uart5ProcessTaskHandle;
+extern osThreadId_t uart6ProcessTaskHandle;
 extern osThreadId_t Debug_TaskHandle;
 extern osThreadId_t ChassisTaskHandle;
 extern osThreadId_t ControlTaskHandle;
@@ -156,6 +157,15 @@ void osTaskInit(void) {
   };
   uart5ProcessTaskHandle =
       osThreadNew(uart5RxProcessTask, NULL, &Uart5ProcessTaskHandle_attributes);
+
+        //uart6用于同激光测距串口通信
+  const osThreadAttr_t Uart6ProcessTaskHandle_attributes = {
+      .name = "Uart6Process_TaskHandle",
+      .stack_size = 256 * 4,
+      .priority = (osPriority_t)osPriorityNormal,
+  };
+  uart6ProcessTaskHandle =
+      osThreadNew(uart6RxProcessTask, NULL, &Uart6ProcessTaskHandle_attributes);
 
   const osThreadAttr_t UsbcdcProcessTaskHandle_attributes = {
       .name = "UsbcdcProcess_TaskHandle",

@@ -140,4 +140,10 @@ typedef struct {
   float common_T_s = 1.0f;
 } pub_VP_cmd;
 
+// 激光测距数据
+typedef struct {
+  float distance_mm;
+  bool valid;
+} pub_laser_range;
+
 #pragma pack()
