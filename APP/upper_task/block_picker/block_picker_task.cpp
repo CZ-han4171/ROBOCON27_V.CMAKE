@@ -196,7 +196,7 @@ void blockPickerTask(void *argument) {
         static uint8_t last_done = 0;   
         static uint8_t resend    = 0;   
         if (!last_done && g_pick_done)  
-            resend = 3;                 
+            resend = 1;                 
         last_done = g_pick_done;
 
         if (resend > 0)
