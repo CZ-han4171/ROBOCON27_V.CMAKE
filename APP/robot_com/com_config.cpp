@@ -169,6 +169,7 @@ uart_board_sample sample (Board_Communication,0x01);
 uart_LandPicker_cmd land_picker (Board_Communication, 0x02);
 uart_SkyAndBallPicker_cmd sky_ball_picker (Board_Communication, 0x03);
 uart_Visual_cmd visuaL_frame (Board_Communication, 0x04);
+uart_BoardDone board_done (0x05);
 
 uint8_t comServiceInit() {
   // can外设初始化
@@ -528,7 +529,7 @@ void uart4RxProcessTask(void *argument) {
   (void)argument;
 
   Board_Communication.registerDevice(&sample);
-
+  Board_Communication.registerDevice(&board_done);
   for (;;) {
     (void)osSemaphoreAcquire(uart4_rx_semphore, osWaitForever);
 

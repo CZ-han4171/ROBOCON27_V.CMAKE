@@ -102,3 +102,18 @@ public:
 private:
     UartStateMachine& manger_;
 };
+
+class uart_BoardDone : public UartDevice {
+public:
+    explicit uart_BoardDone(uint8_t id) : UartDevice(id) {}
+
+    void onRx(const uint8_t* data, uint8_t len) override {
+        (void)data; (void)len;
+        count_++;
+    }
+
+    uint32_t getCount() const { return count_; }
+
+private:
+    volatile uint32_t count_ = 0;
+};

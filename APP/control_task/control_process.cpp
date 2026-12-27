@@ -28,8 +28,9 @@
 #include "robot_devices.hpp"
 #include <algorithm>
 #include "uart_struct.hpp"
-
+#include "auto_fsm.hpp"
 #include "control_process.hpp"
+
 
 extern pub_RM_Data control_rm_cmd;
 extern pub_RM_Data control_rm_last_cmd;
@@ -41,6 +42,9 @@ extern pub_chassis_lift_cmd chassis_lift_pub_cmd;
 extern pub_chassis_lift_cmd chassis_lift_raw_cmd;
 extern pub_chassis_lift_feedback chassis_lift_feedback;
 extern float control_dt;
+
+extern uart_BoardDone board_done;
+volatile uint32_t done_watch = 0;
 
 extern ChassisLift ChassisLift_solve;
 
@@ -80,7 +84,7 @@ void RM_Data_process(){
     // hind_up_judgement.Update();
     // front_down_judgement.Update();
     // hind_down_judgement.Update();
-    
+    done_watch = board_done.getCount();
 
     if(control_rm_cmd.swB != control_rm_last_cmd.swB){
         if(control_rm_cmd.swB == RM_3_POS_SW_State_t::UP)control_mode = ControlMode::Normal;
@@ -289,6 +293,7 @@ void SkyAndBall_process(){
     }
 };
 
-void Auto_process(){
 
+void Auto_process(){
+   auto_fsm_update();
 }
