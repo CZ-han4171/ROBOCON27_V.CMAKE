@@ -209,7 +209,7 @@ public:
             bool tx_is_extid)
       : CanDevice(manager, id, is_extid, tx_id, tx_is_extid) {}
 
-  void init(float reduction_ratio = 19, float max_cmd = 20000.0f) {
+  void init(float reduction_ratio = 3591.0f / 187.0f, float max_cmd = 20000.0f) {
     setMotorReduction(reduction_ratio);
     setMaxCmd(max_cmd);
     setMotorTurqueConstant(TorqueConstant_3508_P19*reduction_ratio/19.0f);
