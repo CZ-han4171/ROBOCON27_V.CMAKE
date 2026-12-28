@@ -75,14 +75,14 @@ void RobotDevices_Init() {
     chassis_lift_controller3.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.1f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
     chassis_lift_controller4.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.1f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
     chassis_Lift.init(Control_Improvement::COSPLAN,
-                    {15.0f,15.0f,1.2f},
+                    {12.0f,15.0f,1.1f},
                     {3.0f,0.6f,0.01f,2*M_PI,0.0f,NONE},
                     {3.0f,0.6f,0.01f,2*M_PI,0.0f,NONE});
     chassis_Lift.ConfigAutoHome({0,1},
                                 {{AutoHomeParam_meter,-chassis_lift_max_front_height},{AutoHomeParam_meter,-chassis_lift_max_hind_height}});
     chassis_Lift.ConfigLimit({0,1},
                              {{chassis_lift_limit_min,chassis_lift_limit_max},{chassis_lift_limit_min,chassis_lift_limit_max}});
-    chassis_Lift.ConfigFinishParam(0.01f, 0.01f);
+    chassis_Lift.ConfigFinishParam(0.05f, 0.05f);
 
     lift_Drive_motor1.init();
     lift_Drive_motor2.init();

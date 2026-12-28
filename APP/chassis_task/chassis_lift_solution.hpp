@@ -185,7 +185,7 @@ private:
                 if(lift_actual_state_ == LiftState::Crouh){
                     improvement_ = Control_Improvement::COSPLAN;
                     lift_traget_state_ = LiftState::HoldUp;
-                    complete_time = 1.0f;
+                    complete_time = 0.7f;
                 }
             }
             if(photogates_[0]->getRisingEdge()){
@@ -264,7 +264,7 @@ private:
             if(!photogates_[0]->getDetect()){
                 improvement_ = Control_Improvement::COSPLAN;
                 lift_traget_state_ = LiftState::Crouh;
-                complete_time = 1.0f;
+                complete_time = 0.7f;
                 lift_auto_down_state_ = AutoDownState::StepSix;
             }
         }else if(lift_auto_down_state_ == AutoDownState::StepSix){

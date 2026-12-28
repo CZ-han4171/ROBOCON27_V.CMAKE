@@ -64,10 +64,10 @@ bool imu_init = false;
 float chassis_yaw_rad{0};
 float imu_zero{0};
 
-Photogate front_up_judgement(GPIOG,GPIO_PIN_4,0.01f,1);
-Photogate hind_up_judgement(GPIOG,GPIO_PIN_8,0.01f,1);
-Photogate front_down_judgement(GPIOG,GPIO_PIN_6,0.01f,0);
-Photogate hind_down_judgement(GPIOG,GPIO_PIN_5,0.01f,0);
+Photogate front_up_judgement(GPIOG,GPIO_PIN_4,0.005f,1);
+Photogate hind_up_judgement(GPIOG,GPIO_PIN_8,0.005f,1);
+Photogate front_down_judgement(GPIOG,GPIO_PIN_6,0.005f,0);
+Photogate hind_down_judgement(GPIOG,GPIO_PIN_5,0.005f,0);
 
 
 OmniChassis OmniChassis_solve(Omni_Chassis,chassis_data_pub_cmd,OmniChassisParam);
