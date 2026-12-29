@@ -67,11 +67,15 @@ typedef struct {
   int8_t cursor;
 } pub_RM_Data;
 
-// IMU姿态传感器数据 —— 无头模式用
+// imu_data：每收到有效的 0x53 航向帧发布一次。
 typedef struct {
-  float yaw_rad;   // 偏航角，单位：弧度，范围 -π ~ +π
-  float pitch_rad; // 俯仰角
-  float roll_rad;  // 滚转角
+  float yaw_rad;          // 偏航角，范围 [-π, π)
+  float pitch_rad;        // 保留兼容，HWT101CT 不提供，固定为 0
+  float roll_rad;         // 保留兼容，HWT101CT 不提供，固定为 0
+  float gyro_z_raw_rad_s; // 校准前 Z 轴角速度，rad/s
+  float gyro_z_rad_s;     // 校准后 Z 轴角速度，rad/s
+  uint16_t version;       // 角度帧携带的 16 位版本号
+  bool gyro_updated;      // 本次发布前收到新 0x52 帧，否则角速度沿用上次值
 } pub_imu_data;
 
 typedef struct{
