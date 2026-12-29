@@ -48,6 +48,11 @@ void posCtrlTask(void *argument);
 void DebugSerialTask(void *argument);
 void omniIrSendTask(void *argument);
 void whisperIrSendTask(void *argument);
+void laserStart();
+void laserStop();
+void laserSetResolution(uint8_t resolution); //分辨率 1 = 1mm, 2 = 0.1mm
+void laserSetFreq(uint8_t hz);//频率 0 = 最低(3Hz), 5, 10, 20
+void laserSetRange(uint8_t meters);// 量程5, 10, 30, 50, 80 米
 
 extern CanBus fdcan1_bus;
 extern CanBus fdcan2_bus;
