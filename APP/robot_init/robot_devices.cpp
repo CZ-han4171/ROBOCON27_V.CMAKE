@@ -60,14 +60,14 @@ DJIMotorController ML_R_motor_controller(ML_R_motor);
 //顶部夹爪齿轮
 C610Motor Claw_motor(&fdcan1_bus, 0x205, false, 0x1FF,false);
 DJIMotorController Claw_motor_controller(Claw_motor);
-// GeneralAxis<1,1> Claw({{{&Claw_motor_controller}}},{2.0f / 0.04375f});
+GeneralAxis<1, 1> Claw({{{&Claw_motor_controller}}},{-2.0f / 0.04375f});
 
 GeneralAxis<1,2> DL({{{&DL_L_motor_controller, &DL_R_motor_controller}}},{(-M_PI / 0.1f), (M_PI / 0.1f)});
-GeneralAxis<3,4> arm_skyandballs_axes({{{&EVP_motor_controller}, 
-                                            {&ML_L_motor_controller, &ML_R_motor_controller}, {&Claw_motor_controller}}},
+GeneralAxis<2,3> arm_skyandballs_axes({{{&EVP_motor_controller}, 
+                                            {&ML_L_motor_controller, &ML_R_motor_controller}}},
                                             {2.0f / 0.036f,  
-                                             2 * M_PI / 0.09f, -2 * M_PI / 0.09f, -2.0f / 0.04375f});
-Arm_SkyandBall arm_skyandball(DD_pantilt, DL, EClaw, arm_skyandballs_axes, arm_camera);
+                                             2 * M_PI / 0.09f, -2 * M_PI / 0.09f});
+Arm_SkyandBall arm_skyandball(DD_pantilt, DL, EClaw, Claw, arm_skyandballs_axes, arm_camera);
 
 C620Motor blockpicker_lift_motor(&fdcan2_bus, 0x202, 0, 0x200, 0);
 C610Motor blockpicker_extend_motor1(&fdcan2_bus, 0x205, 0, 0x1FF, 0);

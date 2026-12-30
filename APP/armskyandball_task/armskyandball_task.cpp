@@ -62,6 +62,13 @@ volatile bool All_HOME = false;
 volatile bool VP_FINISH = false;
 volatile bool DL_FINISH = false;
 volatile bool EClaw_FINISH = false;
+volatile bool Claw_FINISH = false;
+volatile bool EVPML_FINISH = false;
+volatile float VPClawTarget_meter = 0.0f;
+volatile float VPClawActual_meter = 0.0f;
+volatile float VPClawRef_meter = 0.0f;
+volatile float VPClawError_meter = 0.0f;
+volatile float VPClawOutput_mps = 0.0f;
 volatile bool ArmAxes_FINISH = false;
 volatile uint32_t VPTimeoutUnfinishedMask = 0; // VP=1, DL=2, EClaw=4, ArmAxes=8
 volatile bool VPPermitted = false;
@@ -74,7 +81,7 @@ volatile uint32_t CAN1_TEC = 0;        // 发送错误计数 (0~255)
 volatile uint32_t CAN1_RP = 0;         // 接收错误被动标志 (REC>=128 置1)
 volatile uint32_t CAN1_BO = 0;         // 总线关闭标志 (非0=Bus Off)
 volatile uint32_t CAN1_errorState = 0; // error_state 的镜像，方便一起采样
-
+extern UartStateMachine Board_Communication;
 static TypedTopicSubscriber<pub_arm_skyandball> control_sub("control_armskyandball", 2);
 
 void VPTask(void *argument) {
@@ -93,22 +100,38 @@ void VPTask(void *argument) {
             {
                 arm_skyandball.setTeamColor(static_cast<Arm_SkyandBall::Color>(cmd.teamcolor));
             }
-            if(cmd.actionsign <= static_cast<uint8_t>(Arm_SkyandBall::ActionSign::GRAB_SKYBLOCK_1))
+            if(cmd.actionsign <= static_cast<uint8_t>(Arm_SkyandBall::ActionSign::TEST))
             {
                 VPRequestedAction = static_cast<Arm_SkyandBall::ActionSign>(cmd.actionsign);
                 arm_skyandball.setHandleCommit(cmd.permitted);
             }
         }
         const bool start_vision_test = VPStartVisionTest;
-        arm_skyandball.dispatchAction(start_vision_test
-            ? Arm_SkyandBall::ActionSign::TEST
-            : VPRequestedAction);
+        const bool finished = arm_skyandball.dispatchAction(start_vision_test ? Arm_SkyandBall::ActionSign::TEST : VPRequestedAction);
+        if(finished)
+        {
+            const uint8_t done = (1U << 1) |
+                (arm_skyandball.GetGrabRejected() << 2) |
+                (arm_skyandball.GetFlipRejected() << 3) |
+                (arm_skyandball.GetGrabBallRejected() << 4);
+            Board_Communication.sendStruct(done, 0x05);
+        }
         VPRequestedAction = Arm_SkyandBall::ActionSign::NONE;
         const auto action_state = arm_skyandball.actionState();
         VP_FINISH = DD_pantilt.isFinish();
         DL_FINISH = DL.optimizer_.Getfinish();
         EClaw_FINISH = EClaw.optimizer_.Getfinish();
-        ArmAxes_FINISH = arm_skyandballs_axes.optimizer_.Getfinish();
+        Claw_FINISH = arm_skyandball.getClawFinish();
+        EVPML_FINISH = arm_skyandballs_axes.optimizer_.Getfinish();
+        ArmAxes_FINISH = EVPML_FINISH && Claw_FINISH;
+        // Position planner targets and output retain their last values in MIT mode.
+        const float claw_target = Claw.Axis_traget_pos_optimizer_in_[0];
+        const float claw_actual = Claw.Axis_actual_pos_optimizer_in_[0];
+        VPClawTarget_meter = claw_target;
+        VPClawActual_meter = claw_actual;
+        VPClawRef_meter = Claw.optimizer_.GetPosRef()[0];
+        VPClawError_meter = claw_target - claw_actual;
+        VPClawOutput_mps = Claw.optimizer_.GetSpeedOutput()[0];
         VPActionState = static_cast<uint32_t>(action_state);
         VPActionFrame = arm_skyandball.actionFrame();
         if (action_state == Arm_SkyandBall::State::TIMEOUT &&
@@ -133,7 +156,7 @@ void VPTask(void *argument) {
         VPEClawActual_speed = EClaw_speed[0];
         VPEClawTarget_speed = EClaw.Axis_traget_speed_[0];
         VPEClawActual_meter = EClaw_pos[0];
-        VPMLActual_meter = axes_pos[2];
+        VPMLActual_meter = axes_pos[Arm_SkyandBall::kML];
         VPDLActual_meter = DL.getAxisPos()[0];
         VPDLTarget_meter = DL.Axis_traget_pos_[0];
         VPDLLeftActual_meter = DL.Axis_actual_pos_optimizer_in_[0];
@@ -158,9 +181,9 @@ void VPTask(void *argument) {
         EClaw_HOME = EClaw.AutoHome_complete;
         EVP_HOME = !arm_skyandballs_axes.auto_home_params_[Arm_SkyandBall::kEVP].is_auto_home;
         ML_HOME = !arm_skyandballs_axes.auto_home_params_[Arm_SkyandBall::kML].is_auto_home;
-        Claw_HOME = !arm_skyandballs_axes.auto_home_params_[Arm_SkyandBall::kClaw].is_auto_home;
+        Claw_HOME = Claw.AutoHome_complete;
         ArmAxes_HOME = arm_skyandballs_axes.AutoHome_complete;
-        All_HOME = VP_HOME && DL_HOME && EClaw_HOME && ArmAxes_HOME;
+        All_HOME = VP_HOME && DL_HOME && EClaw_HOME && Claw_HOME && ArmAxes_HOME;
 
         CAN1_ECR = hfdcan1.Instance->ECR;
         CAN1_REC = (CAN1_ECR >> 8) & 0x7F;

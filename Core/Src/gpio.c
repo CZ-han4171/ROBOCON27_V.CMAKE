@@ -63,7 +63,7 @@ void MX_GPIO_Init(void)
                           |VALVE_PICK_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(VALVE_LIFT_GPIO_Port, VALVE_LIFT_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(VALVE_LIFT_GPIO_Port, VALVE_LIFT_Pin, GPIO_PIN_RESET);  //当前板上该引脚恰为车灯的开关
 
   /*Configure GPIO pin : PA2 */
   GPIO_InitStruct.Pin = GPIO_PIN_2;
