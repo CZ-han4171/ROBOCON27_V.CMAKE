@@ -52,5 +52,4 @@ void RobotDevices_Init() {
     fdcan1_bus.init();
     fdcan2_bus.init();
     fdcan3_bus.init();
-
  }
