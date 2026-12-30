@@ -113,7 +113,7 @@ void RobotDevices_Init() {
 
     DD_pantilt.ConfigOptions({1}, {{.isEnableWrapped = true}});
     DD_pantilt.ConfigLimit({0, 1}, {{-12.0f * kDegToRad, 180.0f * kDegToRad}, {-180.0f * kDegToRad, 180.0f * kDegToRad}});
-    DL.ConfigLimit({0}, {{0.0f, 0.730f}});
+    DL.ConfigLimit({0}, {{0.0f, 0.735f}});
     EClaw.ConfigLimit({0}, {{0.0f, 0.4125f}});
     arm_skyandballs_axes.init(Control_Improvement::COSPLAN, M2006_P38_PlanParam, ArmLinear_PosPid, ArmLinear_PosPid);
     arm_skyandballs_axes.ConfigLimit({0, 1}, {{0.0f, 0.37625f}, {0.0f, 0.05f}});
@@ -126,10 +126,10 @@ void RobotDevices_Init() {
     arm_skyandballs_axes.ConfigAutoHome({0, 1}, {arm_skyandballs_axes_home, arm_skyandballs_axes_home});
     
     DD_pantilt.ConfigFinishParam(0.015f, 0.08f);
-    DL.ConfigFinishParam(0.005f, 0.05f);
+    DL.ConfigFinishParam(0.008f, 0.05f);
     EClaw.ConfigFinishParam(0.01f, 0.005f);
-    Claw.ConfigFinishParam(0.005f, 0.05f);
-    arm_skyandballs_axes.ConfigFinishParam(0.005f, 0.05f);
+    Claw.ConfigFinishParam(0.008f, 0.05f);
+    arm_skyandballs_axes.ConfigFinishParam(0.008f, 0.05f);
     
     // Reference sample mechanism init (disabled on this board).
 

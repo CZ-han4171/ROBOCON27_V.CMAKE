@@ -81,7 +81,7 @@ volatile uint32_t CAN1_TEC = 0;        // 发送错误计数 (0~255)
 volatile uint32_t CAN1_RP = 0;         // 接收错误被动标志 (REC>=128 置1)
 volatile uint32_t CAN1_BO = 0;         // 总线关闭标志 (非0=Bus Off)
 volatile uint32_t CAN1_errorState = 0; // error_state 的镜像，方便一起采样
-
+extern UartStateMachine Board_Communication;
 static TypedTopicSubscriber<pub_arm_skyandball> control_sub("control_armskyandball", 2);
 
 void VPTask(void *argument) {
@@ -100,17 +100,22 @@ void VPTask(void *argument) {
             {
                 arm_skyandball.setTeamColor(static_cast<Arm_SkyandBall::Color>(cmd.teamcolor));
             }
-            if(cmd.actionsign <= static_cast<uint8_t>(Arm_SkyandBall::ActionSign::GRAB_SKYBLOCK_1))
+            if(cmd.actionsign <= static_cast<uint8_t>(Arm_SkyandBall::ActionSign::TEST))
             {
                 VPRequestedAction = static_cast<Arm_SkyandBall::ActionSign>(cmd.actionsign);
                 arm_skyandball.setHandleCommit(cmd.permitted);
             }
         }
         const bool start_vision_test = VPStartVisionTest;
-        VPRequestedAction = Arm_SkyandBall::ActionSign::FLIP_SKYBLOCK;
-        arm_skyandball.dispatchAction(start_vision_test
-            ? Arm_SkyandBall::ActionSign::TEST
-            : VPRequestedAction);
+        const bool finished = arm_skyandball.dispatchAction(start_vision_test ? Arm_SkyandBall::ActionSign::TEST : VPRequestedAction);
+        if(finished)
+        {
+            const uint8_t done = (1U << 1) |
+                (arm_skyandball.GetGrabRejected() << 2) |
+                (arm_skyandball.GetFlipRejected() << 3) |
+                (arm_skyandball.GetGrabBallRejected() << 4);
+            Board_Communication.sendStruct(done, 0x05);
+        }
         VPRequestedAction = Arm_SkyandBall::ActionSign::NONE;
         const auto action_state = arm_skyandball.actionState();
         VP_FINISH = DD_pantilt.isFinish();
