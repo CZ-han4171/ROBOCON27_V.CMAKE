@@ -50,6 +50,7 @@ PidParam Lift_M3508_SpeedPid(2300.0f, 5600.0f, 0.0f, 18000.0f, 0.0f, IMCREATEMEN
 MitParam AutoHomeParam_meter(-0.3f,0.0f,0.0f,0.0f,200.0f);
 MitParam AutoHomeParam_rad(-M_PI,0.0f,0.0f,0.0f,1.0f);
 
+extern DebugPrinter g_debug_printer;
 void RobotDevices_Init() {
     // can 总线初始化
     fdcan1_bus.init();
@@ -70,23 +71,32 @@ void RobotDevices_Init() {
     chassis_lift_motor2.init();
     chassis_lift_motor3.init();
     chassis_lift_motor4.init();
-    chassis_lift_controller1.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.1f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
-    chassis_lift_controller2.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.1f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
-    chassis_lift_controller3.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.1f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
-    chassis_lift_controller4.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.1f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
+    chassis_lift_controller1.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.0f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
+    chassis_lift_controller2.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.0f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
+    chassis_lift_controller3.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.0f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
+    chassis_lift_controller4.init({2300.0f, 5600.0f, 0.0f, 18000.0f, 0.0f, IMCREATEMENT_OF_OUT},M3508_P19_PosPid);
     chassis_Lift.init(Control_Improvement::COSPLAN,
-                    {15.0f,15.0f,1.2f},
+                    {12.0f,15.0f,1.1f},
                     {3.0f,0.6f,0.01f,2*M_PI,0.0f,NONE},
                     {3.0f,0.6f,0.01f,2*M_PI,0.0f,NONE});
     chassis_Lift.ConfigAutoHome({0,1},
                                 {{AutoHomeParam_meter,-chassis_lift_max_front_height},{AutoHomeParam_meter,-chassis_lift_max_hind_height}});
     chassis_Lift.ConfigLimit({0,1},
                              {{chassis_lift_limit_min,chassis_lift_limit_max},{chassis_lift_limit_min,chassis_lift_limit_max}});
-    chassis_Lift.ConfigFinishParam(0.01f, 0.01f);
+    chassis_Lift.ConfigFinishParam(0.05f, 0.05f);
 
     lift_Drive_motor1.init();
     lift_Drive_motor2.init();
     lift_Drive_controller1.init(M2006_P38_SpeedPid,M2006_P38_PosPid);
     lift_Drive_controller2.init(M2006_P38_SpeedPid,M2006_P38_PosPid);
     LiftDrive.init(Control_Improvement::NONE,{}, {}, {});
+
+    g_debug_printer.Register(0, &chassis_Lift.Axis_traget_pos_optimizer_in_[0]);
+    g_debug_printer.Register(1, &chassis_Lift.Axis_actual_pos_optimizer_in_[0]);
+    g_debug_printer.Register(2, &chassis_Lift.Axis_traget_pos_optimizer_in_[1]);
+    g_debug_printer.Register(3, &chassis_Lift.Axis_actual_pos_optimizer_in_[1]);
+    g_debug_printer.Register(4, &chassis_Lift.Axis_traget_pos_optimizer_in_[2]);
+    g_debug_printer.Register(5, &chassis_Lift.Axis_actual_pos_optimizer_in_[2]);
+    g_debug_printer.Register(6, &chassis_Lift.Axis_traget_pos_optimizer_in_[3]);
+    g_debug_printer.Register(7, &chassis_Lift.Axis_actual_pos_optimizer_in_[3]);
  }

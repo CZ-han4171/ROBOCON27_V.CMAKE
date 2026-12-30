@@ -110,8 +110,8 @@ void RM_Data_process(){
 
         if(normal_mode == NormalMode::AngleLockCtrl){
             chassis_pub_cmd.mode = ChassisMode::LockAngle;
-            chassis_pub_cmd.vx = JoyToVelocity(control_rm_cmd.joyLVert, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
-            chassis_pub_cmd.vy = -JoyToVelocity(control_rm_cmd.joyLHori, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
+            chassis_pub_cmd.vx = JoyToVelocity(control_rm_cmd.joyLVert - kJoyCorrection, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
+            chassis_pub_cmd.vy = -JoyToVelocity(control_rm_cmd.joyLHori - kJoyCorrection, kJoyDeadZoneLeft, MAX_VELOCITY_LINEAR);
             chassis_pub_cmd.w = 0.0f;
             chassis_pub_cmd.x = Chassis_actual_data.x;
             chassis_pub_cmd.y = Chassis_actual_data.y;
@@ -134,8 +134,8 @@ void RM_Data_process(){
         // 右杆上推为 0°，向左为正。未达到触发半径时保持上次锁角。
         constexpr float kLockRadius = 500.0f;
         constexpr float kTan22_5 = 0.41421356f;
-        const float forward = control_rm_cmd.joyRVert - kJoyCenter;
-        const float left = kJoyCenter - control_rm_cmd.joyRHori;
+        const float forward = control_rm_cmd.joyRVert - kJoyCorrection - kJoyCenter;
+        const float left = kJoyCenter - control_rm_cmd.joyRHori + kJoyCorrection;
         if(forward * forward + left * left >= kLockRadius * kLockRadius){
         // 用 22.5° 分界线划分八个方向，避免开方和反三角函数。
         if(fabsf(left) <= fabsf(forward) * kTan22_5)
@@ -187,6 +187,8 @@ void Stairs_process(){
                     chassis_lift_pub_cmd.mode = LiftControl::AUTOUP;
                 }else if(control_rm_cmd.trimLeft == RM_Trim_State_t::DOWN){
                     chassis_lift_pub_cmd.mode = LiftControl::AUTODOWN;
+                }else if(control_rm_cmd.trimLeft == RM_Trim_State_t::LEFT){
+                    chassis_lift_pub_cmd.mode = LiftControl::UPHILL;
                 }
             }
         }else{
@@ -195,12 +197,12 @@ void Stairs_process(){
             }
             chassis_lift_pub_cmd.mode = LiftControl::MANUAL;
             chassis_pub_cmd.mode = ChassisMode::LockAngle;
-            chassis_pub_cmd.vx = JoyToVelocity(control_rm_cmd.joyLVert, kJoyDeadZoneLeft, MAX_VELOCITY_STAIR_HIGHT);
-            chassis_pub_cmd.vy =-JoyToVelocity(control_rm_cmd.joyLHori, kJoyDeadZoneLeft, MAX_VELOCITY_STAIR_HIGHT);
+            chassis_pub_cmd.vx = JoyToVelocity(control_rm_cmd.joyLVert - kJoyCorrection, kJoyDeadZoneLeft, MAX_VELOCITY_STAIR_HIGHT);
+            chassis_pub_cmd.vy =-JoyToVelocity(control_rm_cmd.joyLHori - kJoyCorrection, kJoyDeadZoneLeft, MAX_VELOCITY_STAIR_HIGHT);
             chassis_pub_cmd.x = Chassis_actual_data.x;
             chassis_pub_cmd.y = Chassis_actual_data.y;
             chassis_lift_pub_cmd.Manual_param.drive_speed = chassis_pub_cmd.vx * cosf(Chassis_actual_data.yaw) + 
-                                                            chassis_pub_cmd.vy * sinf(Chassis_actual_data.yaw);
+                                                            chassis_pub_cmd.vy * sinf(Chassis_actual_data.yaw) ;
 
             if(control_rm_cmd.trimLeft != control_rm_last_cmd.trimLeft){
                 if(control_rm_cmd.trimLeft == RM_Trim_State_t::UP){
@@ -228,6 +230,16 @@ void Stairs_process(){
                         chassis_lift_pub_cmd.Manual_param.traget = LiftState::Crouh;
                     }else if(chassis_lift_feedback.state == LiftState::HoldUp){
                         chassis_lift_pub_cmd.Manual_param.traget = LiftState::HindHold;
+                    }
+                }
+            }else if(control_rm_cmd.swE != control_rm_last_cmd.swE){
+                if(control_rm_cmd.swE == RM_2_POS_SW_State_t::DOWN){
+                    if(chassis_lift_feedback.state != LiftState::Running){
+                        if(chassis_lift_feedback.state != LiftState::Crouh){
+                            chassis_lift_pub_cmd.Manual_param.traget = LiftState::Crouh;
+                        }else {
+                            chassis_lift_pub_cmd.Manual_param.traget = LiftState::HoldUp;
+                        }    
                     }
                 }
             }

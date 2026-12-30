@@ -100,7 +100,7 @@ public:
         return chassis_data_tmp;
     }
 
-    void run(const pub_chassis_lift_cmd &cmd){
+    void run(pub_chassis_lift_cmd &cmd){
         dt = DWT_GetDeltaT(&DWT_CNT);
 
         for( std::size_t i = 0 ; i < 4 ; ++i ){
@@ -113,6 +113,10 @@ public:
             }
             case LiftControl::AUTODOWN:{
                 AutoDownSolve(cmd);
+                break;
+            }
+            case LiftControl::UPHILL:{
+                UpHillSolve(cmd);
                 break;
             }
             case LiftControl::MANUAL:{
@@ -168,7 +172,7 @@ public:
     pub_chassis_lift_feedback getfeedback(){ return feedback_;}
 
 private:
-    void AutoUpSolve(const pub_chassis_lift_cmd &cmd){
+    void AutoUpSolve(pub_chassis_lift_cmd &cmd){
         float traget_speed;
 
         if(cmd.mode != cmd_last_.mode){
@@ -185,7 +189,7 @@ private:
                 if(lift_actual_state_ == LiftState::Crouh){
                     improvement_ = Control_Improvement::COSPLAN;
                     lift_traget_state_ = LiftState::HoldUp;
-                    complete_time = 1.0f;
+                    complete_time = 0.7f;
                 }
             }
             if(photogates_[0]->getRisingEdge()){
@@ -215,14 +219,16 @@ private:
         }else if(lift_auto_up_state_ == AutoUpState::StepFive){
             traget_speed = 0.0f;
             if(fabsf(drive_traget_speed_m_s) <= 0.01f &&
-               fabsf(drive_actual_speed_m_s) <= 0.01f ) feedback_.is_auto_complete = true;
+               fabsf(drive_actual_speed_m_s) <= 0.01f ){
+                feedback_.is_auto_complete = true;
+            }
         }
         float delat = traget_speed - drive_traget_speed_m_s;
         if(fabsf(delat) > MAX_ACCELERATION_STAIR*dt)delat = sign(delat)*MAX_ACCELERATION_STAIR*dt;
         drive_traget_speed_m_s += delat;
     };
 
-    void AutoDownSolve(const pub_chassis_lift_cmd &cmd){
+    void AutoDownSolve(pub_chassis_lift_cmd &cmd){
         float traget_speed;
 
         if(cmd.mode != cmd_last_.mode){
@@ -264,7 +270,7 @@ private:
             if(!photogates_[0]->getDetect()){
                 improvement_ = Control_Improvement::COSPLAN;
                 lift_traget_state_ = LiftState::Crouh;
-                complete_time = 1.0f;
+                complete_time = 0.7f;
                 lift_auto_down_state_ = AutoDownState::StepSix;
             }
         }else if(lift_auto_down_state_ == AutoDownState::StepSix){
@@ -280,6 +286,34 @@ private:
         drive_traget_speed_m_s += delat;
     };
 
+    void UpHillSolve(pub_chassis_lift_cmd &cmd){
+        static float traget_speed = 0.0f;
+        static float run_time = 0.0f;
+        static bool is_complete = false;
+        if(cmd.mode != cmd_last_.mode){
+            traget_speed = 1.5f;
+            run_time = 0.0f;
+            is_complete = false;
+        }
+        if(!is_complete){
+            run_time += dt;
+            if(run_time >= 2.0f){
+                is_complete = true;
+                run_time = 0.0f;
+            }
+        }else {
+            improvement_ = Control_Improvement::COSPLAN;
+            lift_traget_state_ = LiftState::Collapse;
+            complete_time = 0.5f;
+            traget_speed = 0.0f;
+            // if(drive_actual_speed_m_s < 0.01f){
+            //     cmd.mode = LiftControl::COLLAPSE;
+            // }
+        }
+        float delat = traget_speed - drive_traget_speed_m_s;
+        if(fabsf(delat) > MAX_ACCELERATION_STAIR*dt)delat = sign(delat)*MAX_ACCELERATION_STAIR*dt;
+        drive_traget_speed_m_s += delat;
+    }
     GeneralAxis<2,4>& Lift_Legs_;
     GeneralAxis<1,2>& Lift_Drive_;
     Chassis_data& chassis_data_in_;

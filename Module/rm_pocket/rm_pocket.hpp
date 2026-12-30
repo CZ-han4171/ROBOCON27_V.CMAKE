@@ -7,7 +7,8 @@
 #include <cstring>
 #include "tool.hpp"
 
-inline constexpr uint16_t kJoyCenter = 985;
+inline constexpr uint16_t kJoyCorrection = 170;
+inline constexpr uint16_t kJoyCenter = 985 - kJoyCorrection;
 inline constexpr uint16_t kJoyDeadZoneLeft = 50;
 inline constexpr uint16_t kJoyDeadZoneRight = 50;
 

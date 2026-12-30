@@ -12,15 +12,12 @@ public:
   struct Data {
     int16_t rwz_raw{0};
     int16_t wz_raw{0};
-    float rwz{0.0f};
-    float wz_dps{0.0f};
+    float gyro_z_raw_rad_s{0.0f}; // RWz，校准前
+    float gyro_z_rad_s{0.0f};     // Wz，校准后
 
-    int16_t roll_raw{0};
-    int16_t pitch_raw{0};
     int16_t yaw_raw{0};
-    float roll_deg{0.0f};
-    float pitch_deg{0.0f};
-    float yaw_deg{0.0f};
+    float yaw_rad{0.0f};
+    uint16_t version{0}; // 0x53 帧中的 VL、VH
 
     uint8_t last_frame_id{0};
     uint32_t frame_count{0};
@@ -45,7 +42,7 @@ private:
 
   static bool checkSum(const uint8_t *frame);
   static bool isSupportedFrameId(uint8_t frame_id);
-  static int16_t readInt16LE(uint8_t low, uint8_t high);
+  static uint16_t readUint16LE(uint8_t low, uint8_t high);
 
   void parseFrame();
 
