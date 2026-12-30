@@ -30,8 +30,8 @@ struct AutoContext
 
 using AutoM = hfsm2::MachineT<hfsm2::Config::ContextT<AutoContext&>>;
 
-struct Move; struct Arrive1; struct Arrive2; struct Delay; struct Climb; struct Finished;
-using AutoFSM = AutoM::PeerRoot<Move, Arrive1, Arrive2, Delay, Climb, Finished>;
+struct Move; struct Arrive1; struct Arrive2; struct Delay; struct Climb; struct Finished; struct Slope;
+using AutoFSM = AutoM::PeerRoot<Move, Arrive1, Arrive2, Delay, Climb, Slope, Finished>;
 
 void send_action(PickAction a) {
     switch (a) {
@@ -90,6 +90,7 @@ struct Move : AutoFSM::State {
     if (r.on_enter != PickAction::None) send_action(r.on_enter);
     ctx.armed = false;                               
 }
+   void reenter(PlanControl& control) { enter(control); }
     void update(FullControl& control) {
     AutoContext& ctx = control.context();
     const RouteStep& r = kRoute[ctx.step];
@@ -107,6 +108,7 @@ struct Move : AutoFSM::State {
 
     if (r.wait_enter_done && !done_arrived(ctx)) { if (!wait_timeout(ctx, action_timeout_s(r.on_enter))) return;}
     if (r.type == StepType::Climb){ control.changeTo<Climb>(); return; }
+    if (r.type == StepType::Slope){ control.changeTo<Slope>(); return; }
     if (r.on_arrive_1 != PickAction::None){ control.changeTo<Arrive1>(); return; }
     auto_after_arrive(ctx, r, control);
 }
@@ -161,6 +163,27 @@ struct Delay : AutoFSM::State {
 };
 
 struct Climb : AutoFSM::State {
+    void enter(PlanControl& control) {
+        control.context().armed = false;                      
+        chassis_lift_pub_cmd.mode = LiftControl::AUTOUP;      
+    }
+    void update(FullControl& control) {
+        AutoContext& ctx = control.context();
+        const RouteStep& r = kRoute[ctx.step];
+
+        chassis_pub_cmd.yaw = r.yaw;                          
+        if (!ctx.armed) {
+            if (!chassis_lift_feedback.is_auto_complete) ctx.armed = true;
+            return;
+        }
+        if (!chassis_lift_feedback.is_auto_complete) return;  
+
+        chassis_lift_pub_cmd.mode = LiftControl::COLLAPSE;   
+        auto_next_step(ctx, control);
+    }
+};
+
+struct Slope : AutoFSM::State {
     void enter(PlanControl& control) {
         control.context().armed = false;                      
         chassis_lift_pub_cmd.mode = LiftControl::AUTOUP;      
