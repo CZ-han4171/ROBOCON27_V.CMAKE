@@ -30,12 +30,13 @@ struct AutoContext
 
 using AutoM = hfsm2::MachineT<hfsm2::Config::ContextT<AutoContext&>>;
 
-struct Move; struct Arrive1; struct Arrive2; struct Delay; struct Climb; struct Finished; struct Slope;
-using AutoFSM = AutoM::PeerRoot<Move, Arrive1, Arrive2, Delay, Climb, Slope, Finished>;
+struct Move; struct Arrive1; struct Arrive2; struct Delay; struct Climb; struct Finished;
+using AutoFSM = AutoM::PeerRoot<Move, Arrive1, Arrive2, Delay, Climb, Finished>;
 
 void send_action(PickAction a) {
     switch (a) {
         case PickAction::Land_41: land_picker.sendStruct({4, 1}); break;
+        case PickAction::Land_42: land_picker.sendStruct({4, 2}); break;
         case PickAction::Land_43: land_picker.sendStruct({4, 3}); break;
         case PickAction::Land_44: land_picker.sendStruct({4, 4}); break;
         case PickAction::Land_45: land_picker.sendStruct({4, 5}); break;
@@ -49,6 +50,7 @@ void send_action(PickAction a) {
 inline float action_timeout_s(PickAction a) {
     switch (a) {
         case PickAction::Land_41:
+        case PickAction::Land_42:
         case PickAction::Land_43:
         case PickAction::Land_44:
         case PickAction::Land_45: return kLandTimeout_s;
@@ -108,7 +110,6 @@ struct Move : AutoFSM::State {
 
     if (r.wait_enter_done && !done_arrived(ctx)) { if (!wait_timeout(ctx, action_timeout_s(r.on_enter))) return;}
     if (r.type == StepType::Climb){ control.changeTo<Climb>(); return; }
-    if (r.type == StepType::Slope){ control.changeTo<Slope>(); return; }
     if (r.on_arrive_1 != PickAction::None){ control.changeTo<Arrive1>(); return; }
     auto_after_arrive(ctx, r, control);
 }
@@ -166,27 +167,6 @@ struct Climb : AutoFSM::State {
     void enter(PlanControl& control) {
         control.context().armed = false;                      
         chassis_lift_pub_cmd.mode = LiftControl::AUTOUP;      
-    }
-    void update(FullControl& control) {
-        AutoContext& ctx = control.context();
-        const RouteStep& r = kRoute[ctx.step];
-
-        chassis_pub_cmd.yaw = r.yaw;                          
-        if (!ctx.armed) {
-            if (!chassis_lift_feedback.is_auto_complete) ctx.armed = true;
-            return;
-        }
-        if (!chassis_lift_feedback.is_auto_complete) return;  
-
-        chassis_lift_pub_cmd.mode = LiftControl::COLLAPSE;   
-        auto_next_step(ctx, control);
-    }
-};
-
-struct Slope : AutoFSM::State {
-    void enter(PlanControl& control) {
-        control.context().armed = false;                      
-        chassis_lift_pub_cmd.mode = LiftControl::UPHILL;      
     }
     void update(FullControl& control) {
         AutoContext& ctx = control.context();

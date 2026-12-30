@@ -2,8 +2,8 @@
 #include <cstdint>
 #include <cmath>
 
-enum class StepType : uint8_t { Move, Climb, Slope, Done };
-enum class PickAction : uint8_t { None, Land_41, Land_43, Land_44, Land_45, Sky_11, Sky_12 };
+enum class StepType : uint8_t { Move, Climb, Done };
+enum class PickAction : uint8_t { None, Land_41, Land_42, Land_43, Land_44, Land_45, Sky_11, Sky_12 };
 
 struct RouteStep {
     StepType   type;
@@ -17,50 +17,48 @@ struct RouteStep {
 };
 
 inline constexpr RouteStep kRoute[] = {
-    // 1
+    // 1  起点
     {StepType::Move, 0.146f, -8.700f, static_cast<float>(M_PI / 2.0), PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
     // 2
     {StepType::Move, 1.655f, -9.200f, static_cast<float>(M_PI / 2.0), PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
     // 3
     {StepType::Move, 1.655f, -3.850f, static_cast<float>(M_PI / 2.0), PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
-    // 4  到位 L{4,1} → L{4,4}（各等 done）
-    {StepType::Move, 2.480f, -3.850f, 0.0f, PickAction::None, false, PickAction::Land_41, PickAction::Land_44, true, 0.0f},
-    // 5  到位 L{4,3} → L{4,5}
-    {StepType::Move, 3.020f, -2.675f, 0.0f, PickAction::None, false, PickAction::Land_43, PickAction::Land_45, true, 0.0f},
-    // 6  到位 S11（等 done）
+    // 4  到位 L{4,1} → L{4,3}（各等 done）
+    {StepType::Move, 2.480f, -3.850f, 0.0f, PickAction::None, false, PickAction::Land_41, PickAction::Land_43, true, 0.0f},
+    // 5
+    {StepType::Move, 2.997f, -3.850f, 0.0f, PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
+    // 6  到位 L{4,5}（等 done）
+    {StepType::Move, 3.020f, -2.675f, 0.0f, PickAction::None, false, PickAction::Land_45, PickAction::None, true, 0.0f},
+    // 7  到位 S11（等 done）
     {StepType::Move, 2.480f, -3.850f, static_cast<float>(M_PI), PickAction::None, false, PickAction::Sky_11, PickAction::None, true, 0.0f},
-    // 7  途中 S11 等 done；到位 S11 不等，延时 1 s
+    // 8  途中 S11 等 done；到位 S11 不等，延时 1 s
     {StepType::Move, 2.917f, -2.917f, static_cast<float>(M_PI * 3.0 / 4.0), PickAction::Sky_11, true, PickAction::Sky_11, PickAction::None, false, 1.0f},
-    // 8  到位 L{4,1} → L{4,4}
-    {StepType::Move, 2.480f, -3.850f, 0.0f, PickAction::None, false, PickAction::Land_41, PickAction::Land_44, true, 0.0f},
-    // 9
-    {StepType::Move, 2.998f, -3.850f, 0.0f, PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
+    // 9  到位 L{4,1} → L{4,2}（各等 done）
+    {StepType::Move, 2.480f, -3.850f, 0.0f, PickAction::None, false, PickAction::Land_41, PickAction::Land_42, true, 0.0f},
     // 10
-    {StepType::Move, 2.998f, -7.500f, 0.0f, PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
+    {StepType::Move, 2.925f, -4.690f, static_cast<float>(-M_PI / 2.0), PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
     // 11
-    {StepType::Move, 2.998f, -7.500f, static_cast<float>(M_PI), PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
-    // 12 途中 L{4,3} 等 done；到位 L{4,5} 等 done
-    {StepType::Move, 4.580f, -7.625f, static_cast<float>(M_PI), PickAction::Land_43, true, PickAction::Land_45, PickAction::None, true, 0.0f},
+    {StepType::Move, 3.029f, -3.520f, static_cast<float>(-M_PI * 3.0 / 4.0), PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
+    // 12  到位 L{4,5}（等 done）
+    {StepType::Move, 4.803f, -2.877f, static_cast<float>(M_PI), PickAction::None, false, PickAction::Land_45, PickAction::None, true, 0.0f},
     // 13
-    {StepType::Move, 2.998f, -7.500f, static_cast<float>(M_PI), PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
-    // 14 到位 S11（等 done）
+    {StepType::Move, 3.029f, -3.520f, static_cast<float>(M_PI), PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
+    // 14  到位 S11（等 done）
     {StepType::Move, 2.480f, -3.850f, static_cast<float>(M_PI), PickAction::None, false, PickAction::Sky_11, PickAction::None, true, 0.0f},
     // 15
-    {StepType::Move, 2.998f, -7.500f, static_cast<float>(M_PI), PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
-    // 16 原地转0
-    {StepType::Move, 2.998f, -7.500f, 0.0f, PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
-    // 17 途中 S11 等 done；到位 S11 不等，延时 1 s
-    {StepType::Move, 4.682f, -7.382f, static_cast<float>(-M_PI / 4.0), PickAction::Sky_11, true, PickAction::Sky_11, PickAction::None, false, 1.0f},
-    // 18
-    {StepType::Move, 2.998f, -7.500f, static_cast<float>(M_PI), PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
-    // 19 到位 S12（等 done）
+    {StepType::Move, 3.029f, -3.520f, static_cast<float>(M_PI / 4.0), PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
+    // 16  途中 S11 等 done；到位 S11 不等，延时 1 s
+    {StepType::Move, 4.681f, -2.918f, static_cast<float>(M_PI / 4.0), PickAction::Sky_11, true, PickAction::Sky_11, PickAction::None, false, 1.0f},
+    // 17
+    {StepType::Move, 3.029f, -3.520f, static_cast<float>(M_PI), PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
+    // 18  到位 S12（等 done）
     {StepType::Move, 2.480f, -3.850f, static_cast<float>(M_PI), PickAction::None, false, PickAction::Sky_12, PickAction::None, true, 0.0f},
-    // 20 先走到 (2.672,-5.150,0)，再 AUTOUP
+    // 19  走到 (2.672,-5.150) 后自动上楼（AUTOUP）
     {StepType::Climb, 2.672f, -5.150f, 0.0f, PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
-    // 21 途中 S12 等 done；到位 S12 不等，延时 0.5 s
+    // 20  途中 S12 等 done；到位 S12 不等，延时 0.5 s
     {StepType::Move, 4.702f, -5.150f, 0.0f, PickAction::Sky_12, true, PickAction::Sky_12, PickAction::None, false, 0.5f},
-    // 22 终点
+    // 21  终点
     {StepType::Move, 4.502f, -5.150f, 0.0f, PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
-    // 23 结束
+    // 22  结束
     {StepType::Done, 0.0f, 0.0f, 0.0f, PickAction::None, false, PickAction::None, PickAction::None, false, 0.0f},
 };
