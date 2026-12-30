@@ -142,7 +142,8 @@ typedef struct {
 
 typedef struct 
 {
-  uint8_t actionsign;
+  uint8_t target_type;
+  uint8_t target_action;
   uint8_t teamcolor;
   bool permitted;
 }pub_arm_skyandball;
