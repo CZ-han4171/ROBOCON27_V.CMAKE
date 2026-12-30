@@ -117,7 +117,7 @@ void chassisTask(void *argument) {
         ChassisDataProcess();
         
         ChassisLift_solve.run(chassis_lift_sub_cmd);
-        if(chassis_lift_sub_cmd.mode != LiftControl::COLLAPSE){
+        if(ChassisLift_solve.getLiftState() != LiftState::Collapse){
             chassis_sub_cmd.mode = ChassisMode::LockAngle;
             chassis_sub_cmd.vx = ChassisLift_solve.getDriveSpeed()*cosf(chassis_data_pub_cmd.yaw);
             chassis_sub_cmd.vy = ChassisLift_solve.getDriveSpeed()*sinf(chassis_data_pub_cmd.yaw);

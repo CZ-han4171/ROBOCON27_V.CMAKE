@@ -31,8 +31,8 @@
 #define MAX_ACCELERATION_LINEAR 1.5f
 #define MAX_ACCELERATION_ANGULAR M_PI*1.2f
 
-#define MAX_VELOCITY_STAIR_HIGHT 0.5f // 上台阶最大低速
-#define MAX_VELOCITY_STAIR_LOW 0.2f // 上台阶最大低速
+#define MAX_VELOCITY_STAIR_HIGHT 0.4f // 上台阶最大低速
+#define MAX_VELOCITY_STAIR_LOW 0.1f // 上台阶最大低速
 #define MAX_ACCELERATION_STAIR 1.4f //自动上下台阶加速度
 
 constexpr auto PointTrack_List = std::array{

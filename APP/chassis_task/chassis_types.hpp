@@ -53,8 +53,9 @@ enum LiftState : size_t{
 enum LiftControl : size_t{
   COLLAPSE = 0,
   MANUAL = 1,
-  AUTOUP = 2,
-  AUTODOWN = 3
+  UPHILL = 2,
+  AUTOUP = 3,
+  AUTODOWN = 4
 };
 
 struct LiftManualParam{

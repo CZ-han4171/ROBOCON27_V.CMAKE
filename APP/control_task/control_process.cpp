@@ -183,6 +183,8 @@ void Stairs_process(){
                     chassis_lift_pub_cmd.mode = LiftControl::AUTOUP;
                 }else if(control_rm_cmd.trimLeft == RM_Trim_State_t::DOWN){
                     chassis_lift_pub_cmd.mode = LiftControl::AUTODOWN;
+                }else if(control_rm_cmd.trimLeft == RM_Trim_State_t::LEFT){
+                    chassis_lift_pub_cmd.mode = LiftControl::UPHILL;
                 }
             }
         }else{
@@ -224,6 +226,16 @@ void Stairs_process(){
                         chassis_lift_pub_cmd.Manual_param.traget = LiftState::Crouh;
                     }else if(chassis_lift_feedback.state == LiftState::HoldUp){
                         chassis_lift_pub_cmd.Manual_param.traget = LiftState::HindHold;
+                    }
+                }
+            }else if(control_rm_cmd.swE != control_rm_last_cmd.swE){
+                if(control_rm_cmd.swE == RM_2_POS_SW_State_t::DOWN){
+                    if(chassis_lift_feedback.state != LiftState::Running){
+                        if(chassis_lift_feedback.state != LiftState::Crouh){
+                            chassis_lift_pub_cmd.Manual_param.traget = LiftState::Crouh;
+                        }else {
+                            chassis_lift_pub_cmd.Manual_param.traget = LiftState::HoldUp;
+                        }    
                     }
                 }
             }
