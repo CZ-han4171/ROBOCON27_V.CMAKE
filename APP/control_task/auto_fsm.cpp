@@ -186,7 +186,7 @@ struct Climb : AutoFSM::State {
 struct Slope : AutoFSM::State {
     void enter(PlanControl& control) {
         control.context().armed = false;                      
-        chassis_lift_pub_cmd.mode = LiftControl::AUTOUP;      
+        chassis_lift_pub_cmd.mode = LiftControl::UPHILL;      
     }
     void update(FullControl& control) {
         AutoContext& ctx = control.context();
