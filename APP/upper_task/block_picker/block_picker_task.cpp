@@ -14,7 +14,10 @@
 #include "block_picker_task.h"
 #include "robot_devices.hpp"
 #include "BlockPicker_solution.hpp"
+#include "uart_statemachine.hpp"
 #include <math.h>
+
+extern UartStateMachine Board_Communication;
 
 volatile float g_align1_spd = 0.0f;
 volatile float g_align2_spd = 0.0f;
@@ -190,7 +193,18 @@ void blockPickerTask(void *argument) {
         g_pick_done  = picker.isDone()  ? 1 : 0;
         g_pick_fault = picker.isFault() ? 1 : 0;
         g_pick_step  = picker.stepIndex();
+        static uint8_t last_done = 0;   
+        static uint8_t resend    = 0;   
+        if (!last_done && g_pick_done)  
+            resend = 1;                 
+        last_done = g_pick_done;
 
+        if (resend > 0)
+        {
+            const uint8_t done = 1;
+            Board_Communication.sendStruct(done,0x05);
+            --resend;
+        }
         vTaskDelayUntil(&currentTime, 1);
     }
 }
