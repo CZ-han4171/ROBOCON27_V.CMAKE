@@ -126,7 +126,7 @@ void RobotDevices_Init() {
     arm_skyandballs_axes.ConfigAutoHome({0, 1}, {arm_skyandballs_axes_home, arm_skyandballs_axes_home});
     
     DD_pantilt.ConfigFinishParam(0.015f, 0.08f);
-    DL.ConfigFinishParam(0.008f, 0.05f);
+    DL.ConfigFinishParam(0.005f, 0.05f);
     EClaw.ConfigFinishParam(0.01f, 0.005f);
     Claw.ConfigFinishParam(0.008f, 0.05f);
     arm_skyandballs_axes.ConfigFinishParam(0.008f, 0.05f);

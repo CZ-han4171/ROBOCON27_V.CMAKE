@@ -84,6 +84,14 @@ volatile uint32_t CAN1_errorState = 0; // error_state 的镜像，方便一起�
 extern UartStateMachine Board_Communication;
 static TypedTopicSubscriber<pub_arm_skyandball> control_sub("control_armskyandball", 2);
 
+volatile uint8_t VPDebugTargetType   = 0;
+volatile uint8_t VPDebugTargetAction = 0;
+volatile uint8_t VPDebugTeamColor    = 1;
+volatile bool VPDebugPermitted       = false;
+volatile bool VPDebugTrigger         = true;
+
+volatile uint8_t VPDebugResult       = 0;
+
 void VPTask(void *argument) {
     arm_skyandball.init();
     TickType_t currentTime = xTaskGetTickCount();
@@ -93,20 +101,36 @@ void VPTask(void *argument) {
         // processVisionDataFirst();  // Topic
         arm_skyandball.processVisionDataFirst();  // Direct UART
         pub_arm_skyandball cmd{};
-        if (control_sub.TryGet(&cmd)) {
+        bool received = false;
+        if (VPDebugTrigger)
+        {
+            cmd.target_type   = VPDebugTargetType;
+            cmd.target_action = VPDebugTargetAction;
+            cmd.teamcolor     = VPDebugTeamColor;
+            cmd.permitted     = VPDebugPermitted;
+            VPDebugTrigger = false;
+            received = true;
+        }
+        else
+        {
+            received = control_sub.TryGet(&cmd);
+        }
+        if (received)
+        {
             VPCommandRxCount++;
             VPPermitted = cmd.permitted;
             if(cmd.teamcolor <= static_cast<uint8_t>(Arm_SkyandBall::Color::BLUE) && cmd.teamcolor > 0)
             {
                 arm_skyandball.setTeamColor(static_cast<Arm_SkyandBall::Color>(cmd.teamcolor));
             }
-            if(cmd.actionsign <= static_cast<uint8_t>(Arm_SkyandBall::ActionSign::TEST))
+            if(cmd.target_action <= 4 - cmd.target_type && cmd.target_type <= 1)
             {
-                VPRequestedAction = static_cast<Arm_SkyandBall::ActionSign>(cmd.actionsign);
+                VPRequestedAction = static_cast<Arm_SkyandBall::ActionSign>(cmd.target_action == 0 ? 0 : cmd.target_action + 4 * cmd.target_type);
                 arm_skyandball.setHandleCommit(cmd.permitted);
             }
         }
         const bool start_vision_test = VPStartVisionTest;
+        if (received) VPDebugResult = static_cast<uint8_t>(VPRequestedAction);
         const bool finished = arm_skyandball.dispatchAction(start_vision_test ? Arm_SkyandBall::ActionSign::TEST : VPRequestedAction);
         if(finished)
         {

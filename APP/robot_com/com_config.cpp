@@ -616,7 +616,8 @@ void uart4RxProcessTask(void *argument) {
     if (!centralcontrol_armskyandball.getMessage(msg)) continue;
     pub_arm_skyandball cmd{};
     cmd.teamcolor = msg.teamcolor;
-    cmd.actionsign = msg.action_sign;
+    cmd.target_type = msg.target_type;
+    cmd.target_action = msg.target_action;
     cmd.permitted = msg.isPermitted;
     ++uart4_arm_rx_count;
     if (!pub_control_armskyandball.Publish(cmd)) ++uart4_arm_publish_failures;

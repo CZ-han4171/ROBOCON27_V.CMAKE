@@ -94,7 +94,8 @@ public:
     {
         uint8_t id;
         uint8_t teamcolor;
-        uint8_t action_sign;
+        uint8_t target_type;
+        uint8_t target_action;
         bool isPermitted;
     };
 
