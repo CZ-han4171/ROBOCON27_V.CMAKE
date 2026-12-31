@@ -147,8 +147,8 @@ public:
     static constexpr ActionPreset kActionPreset[6] = {
         {Action::kPickExtend, 0.0f},   
         {Action::kPickExtend, 0.0f}, 
-        {Action::kPlaceExtend, 1.57f},  
-        {Action::kPlaceExtend, -1.57f}, 
+        {Action::kPickBack, 1.57f},  
+        {Action::kPickBack, -1.57f}, 
         {Action::kPickBack, 0.0f},     
         {Action::kPlaceBack, 0.0f},    
     };
@@ -168,7 +168,7 @@ public:
 
     static constexpr StepDef kPickBackTable[] = {
         //   lift      extend1     extend2     align      fromCmd pump1 pump2 wait  tmo   extCmd
-        {     0.0f,     0.001f,     0.001f,    0.0f,      false,   0,    0,   true, 7000, false },  // 1 升到最高 + 缩回 + 回中
+        {     0.0f,    kNoMove,    kNoMove,   kNoMove,      true,   0,    0,   true, 7000, false },  // 1 升到最高 + 转角度
     };
 
     static constexpr StepDef kPlaceExtendTable[] = {
