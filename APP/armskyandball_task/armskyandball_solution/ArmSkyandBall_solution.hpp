@@ -799,7 +799,7 @@
 #include <optional>
 
 inline static float tolerance_persent_ = 0.05f;
-inline static float SkyBlockCenter_GRAP_persent = 0.75f;
+inline static float SkyBlockCenter_GRAP_persent = 0.70f;
 inline static float SkyBlockCenter_FLIP_persent = 0.65f;
 inline static float SkyBlockdetected_persent = 0.20f;
 inline static float tolerance_45degere = 0.001f;
@@ -1125,7 +1125,7 @@ public:
         else
         {
             const float measure =  *visiondata_armskyandball_.measure_persent;
-            if (measure <= tolerance_persent_) tracking_speed = 0.15f;
+            if (measure <= tolerance_persent_) tracking_speed = 0.1f;
             else
             {
                 tracking_speed = PID_Calculate(
@@ -1828,7 +1828,7 @@ private:
     bool isScanReachLimit = false;
     bool noSkyBlockDetectedDuringScan_ =false;
     
-    PID_t tracking_pid_{.Kp = 3.6, .Ki = 0.6f, .Kd = 0.0f, .MaxOut = 0.30};
+    PID_t tracking_pid_{.Kp = 1.8, .Ki = 0.3f, .Kd = 0.0f, .MaxOut = 0.15};
 
     Color currentcolor_ = Color::NONE;
     Color teamcolor_ = Color::BLUE;
