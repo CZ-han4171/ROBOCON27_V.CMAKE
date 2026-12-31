@@ -799,7 +799,7 @@
 #include <optional>
 
 inline static float tolerance_persent_ = 0.05f;
-inline static float SkyBlockCenter_GRAP_persent = 0.90f;
+inline static float SkyBlockCenter_GRAP_persent = 0.75f;
 inline static float SkyBlockCenter_FLIP_persent = 0.65f;
 inline static float SkyBlockdetected_persent = 0.20f;
 inline static float tolerance_45degere = 0.001f;
@@ -1613,11 +1613,11 @@ public:
     }
     void setLight()
     {
-        HAL_GPIO_WritePin(GPIOG, GPIO_PIN_6, GPIO_PIN_SET);
+        HAL_GPIO_WritePin(GPIOG, GPIO_PIN_7, GPIO_PIN_SET);
     }
     void resetLight()
     {
-        HAL_GPIO_WritePin(GPIOG, GPIO_PIN_6, GPIO_PIN_RESET);
+        HAL_GPIO_WritePin(GPIOG, GPIO_PIN_7, GPIO_PIN_RESET);
     }
     void setTeamColor(Color teamcolor)
     {
