@@ -51,6 +51,8 @@ MitParam AutoHomeParam_meter(-0.3f,0.0f,0.0f,0.0f,200.0f);
 MitParam AutoHomeParam_rad(-M_PI,0.0f,0.0f,0.0f,1.0f);
 
 extern DebugPrinter g_debug_printer;
+extern Chassis_data chassis_data_pub_cmd;
+
 void RobotDevices_Init() {
     // can 总线初始化
     fdcan1_bus.init();
@@ -91,12 +93,14 @@ void RobotDevices_Init() {
     lift_Drive_controller2.init(M2006_P38_SpeedPid,M2006_P38_PosPid);
     LiftDrive.init(Control_Improvement::NONE,{}, {}, {});
 
-    g_debug_printer.Register(0, &chassis_Lift.Axis_traget_pos_optimizer_in_[0]);
-    g_debug_printer.Register(1, &chassis_Lift.Axis_actual_pos_optimizer_in_[0]);
-    g_debug_printer.Register(2, &chassis_Lift.Axis_traget_pos_optimizer_in_[1]);
-    g_debug_printer.Register(3, &chassis_Lift.Axis_actual_pos_optimizer_in_[1]);
-    g_debug_printer.Register(4, &chassis_Lift.Axis_traget_pos_optimizer_in_[2]);
-    g_debug_printer.Register(5, &chassis_Lift.Axis_actual_pos_optimizer_in_[2]);
-    g_debug_printer.Register(6, &chassis_Lift.Axis_traget_pos_optimizer_in_[3]);
-    g_debug_printer.Register(7, &chassis_Lift.Axis_actual_pos_optimizer_in_[3]);
+    g_debug_printer.Register(0, &chassis_data_pub_cmd.x);
+    g_debug_printer.Register(1, &chassis_data_pub_cmd.y);
+    g_debug_printer.Register(2, &chassis_data_pub_cmd.yaw);
+    // g_debug_printer.Register(3, &chassis_Lift.Axis_actual_pos_optimizer_in_[0]);
+    // g_debug_printer.Register(4, &chassis_Lift.Axis_traget_pos_optimizer_in_[1]);
+    // g_debug_printer.Register(5, &chassis_Lift.Axis_actual_pos_optimizer_in_[1]);
+    // g_debug_printer.Register(6, &chassis_Lift.Axis_traget_pos_optimizer_in_[2]);
+    // g_debug_printer.Register(7, &chassis_Lift.Axis_actual_pos_optimizer_in_[2]);
+    // g_debug_printer.Register(8, &chassis_Lift.Axis_traget_pos_optimizer_in_[3]);
+    // g_debug_printer.Register(9, &chassis_Lift.Axis_actual_pos_optimizer_in_[3]);
  }

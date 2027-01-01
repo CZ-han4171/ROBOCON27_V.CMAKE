@@ -53,7 +53,8 @@ ControlMode control_mode = ControlMode::Normal;
 
 enum NormalMode : size_t{
     AngleLockCtrl = 0,
-    PointtrackCtrl = 1
+    PointtrackCtrl = 1,
+    TrajectTrackCtrl = 2
 };
 NormalMode normal_mode = NormalMode::AngleLockCtrl;
 
@@ -98,9 +99,14 @@ void RM_Data_process(){
         }
 
         if(control_mode == ControlMode::Normal){
-            if(control_rm_cmd.swE != control_rm_last_cmd.swE && control_rm_cmd.swE == RM_2_POS_SW_State_t::DOWN){
-                if(normal_mode == NormalMode::AngleLockCtrl)normal_mode = NormalMode::PointtrackCtrl;
-                else if(normal_mode == NormalMode::PointtrackCtrl)normal_mode = NormalMode::AngleLockCtrl;
+            if(control_rm_cmd.trimLeft != control_rm_last_cmd.trimLeft){
+                if(control_rm_cmd.trimLeft == RM_Trim_State_t::UP){
+                    normal_mode = NormalMode::AngleLockCtrl;
+                }else if(control_rm_cmd.trimLeft == RM_Trim_State_t::LEFT){
+                    normal_mode = NormalMode::PointtrackCtrl;
+                }else if(control_rm_cmd.trimLeft == RM_Trim_State_t::RIGHT){
+                    normal_mode = NormalMode::TrajectTrackCtrl;
+                }
             }
         }
 
@@ -111,36 +117,46 @@ void RM_Data_process(){
             chassis_pub_cmd.w = 0.0f;
             chassis_pub_cmd.x = Chassis_actual_data.x;
             chassis_pub_cmd.y = Chassis_actual_data.y;
+            // 右杆上推为 0°，向左为正。未达到触发半径时保持上次锁角。
+            constexpr float kLockRadius = 500.0f;
+            constexpr float kTan22_5 = 0.41421356f;
+            const float forward = control_rm_cmd.joyRVert - kJoyCorrection - kJoyCenter;
+            const float left = kJoyCenter - control_rm_cmd.joyRHori + kJoyCorrection;
+            if(forward * forward + left * left >= kLockRadius * kLockRadius){
+            // 用 22.5° 分界线划分八个方向，避免开方和反三角函数。
+            if(fabsf(left) <= fabsf(forward) * kTan22_5)
+                chassis_pub_cmd.yaw = forward > 0 ? 0.0f : 180.0f * kDegToRad;
+            else if(fabsf(forward) <= fabsf(left) * kTan22_5)
+                chassis_pub_cmd.yaw = (left > 0 ? 90.0f : -90.0f) * kDegToRad;
+            else
+                chassis_pub_cmd.yaw = (forward > 0 ? 45.0f : 135.0f) * (left > 0 ? kDegToRad : -kDegToRad);
+            }
         }else if(normal_mode == NormalMode::PointtrackCtrl){
             chassis_pub_cmd.mode = ChassisMode::PosCtrl;
             chassis_pub_cmd.vx = 0.0f;
             chassis_pub_cmd.vy = 0.0f;
             chassis_pub_cmd.w = 0.0f;
-            if(control_rm_cmd.trimLeft != control_rm_last_cmd.trimLeft){
-                if(control_rm_cmd.trimLeft == RM_Trim_State_t::UP) chassis_pub_cmd.x += 1.0f;
-                else if(control_rm_cmd.trimLeft == RM_Trim_State_t::DOWN) chassis_pub_cmd.x -= 1.0f;
-                else if(control_rm_cmd.trimLeft == RM_Trim_State_t::LEFT) chassis_pub_cmd.y += 1.0f;
-                else if(control_rm_cmd.trimLeft == RM_Trim_State_t::RIGHT) chassis_pub_cmd.y -= 1.0f;
-            }else if(control_rm_cmd.trimRight != control_rm_last_cmd.trimRight){
+            if(control_rm_cmd.trimRight != control_rm_last_cmd.trimRight){
+                if(control_rm_cmd.trimRight == RM_Trim_State_t::UP) chassis_pub_cmd.x += 1.0f;
+                else if(control_rm_cmd.trimRight == RM_Trim_State_t::DOWN) chassis_pub_cmd.x -= 1.0f;
+                else if(control_rm_cmd.trimRight == RM_Trim_State_t::LEFT) chassis_pub_cmd.y += 1.0f;
+                else if(control_rm_cmd.trimRight == RM_Trim_State_t::RIGHT) chassis_pub_cmd.y -= 1.0f;
+            }else if(control_rm_cmd.swE != control_rm_last_cmd.swE){
                 chassis_pub_cmd.x = 0.0f;
                 chassis_pub_cmd.y = 0.0f;
                 chassis_pub_cmd.yaw = 0.0f;
             }
+        }else if(normal_mode == NormalMode::TrajectTrackCtrl){
+            chassis_pub_cmd.mode = ChassisMode::TrajectCtrl;
+            chassis_pub_cmd.traject_object = 0;
+            chassis_pub_cmd.vx = 0;
+            chassis_pub_cmd.vy = 0;
+            chassis_pub_cmd.w  = 0;
+            chassis_pub_cmd.x = Chassis_actual_data.x;
+            chassis_pub_cmd.y = Chassis_actual_data.y;
+            chassis_pub_cmd.yaw = Chassis_actual_data.yaw;
         }
-        // 右杆上推为 0°，向左为正。未达到触发半径时保持上次锁角。
-        constexpr float kLockRadius = 500.0f;
-        constexpr float kTan22_5 = 0.41421356f;
-        const float forward = control_rm_cmd.joyRVert - kJoyCorrection - kJoyCenter;
-        const float left = kJoyCenter - control_rm_cmd.joyRHori + kJoyCorrection;
-        if(forward * forward + left * left >= kLockRadius * kLockRadius){
-        // 用 22.5° 分界线划分八个方向，避免开方和反三角函数。
-        if(fabsf(left) <= fabsf(forward) * kTan22_5)
-            chassis_pub_cmd.yaw = forward > 0 ? 0.0f : 180.0f * kDegToRad;
-        else if(fabsf(forward) <= fabsf(left) * kTan22_5)
-            chassis_pub_cmd.yaw = (left > 0 ? 90.0f : -90.0f) * kDegToRad;
-        else
-            chassis_pub_cmd.yaw = (forward > 0 ? 45.0f : 135.0f) * (left > 0 ? kDegToRad : -kDegToRad);
-        }
+        
 
 
         if(control_mode == ControlMode::Special){

@@ -213,7 +213,7 @@ private:
             }
         }else if(lift_auto_up_state_ == AutoUpState::StepFour){
             traget_speed = MAX_VELOCITY_STAIR_LOW;
-            if(lift_actual_state_ == LiftState::Crouh){
+            if(photogates_[3]->getDetect()){
                 lift_auto_up_state_ = AutoUpState::StepFive;
             }
         }else if(lift_auto_up_state_ == AutoUpState::StepFive){
